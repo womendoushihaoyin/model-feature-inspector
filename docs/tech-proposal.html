@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 模型工艺特征体检与可视化标框工具 — 技术方案 RFC v1.0</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --primary-border: #bfdbfe;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --purple: #7c3aed;
+      --purple-soft: #f5f3ff;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      font-size: 14.5px;
+    }
+
+    /* Top Nav */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text);
+    }
+    .brand-badge {
+      background: var(--primary);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+    }
+    .nav-links {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      text-decoration: none;
+      color: var(--text-secondary);
+      font-size: 13px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      transition: all 0.15s;
+      font-weight: 500;
+    }
+    .nav-links a:hover {
+      background: var(--surface-subtle);
+      color: var(--primary);
+    }
+
+    /* Layout */
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 28px 24px 80px;
+    }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1e3a8a 100%);
+      color: #fff;
+      border-radius: 16px;
+      padding: 36px 40px;
+      box-shadow: var(--shadow-md);
+      margin-bottom: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -60px;
+      top: -60px;
+      width: 280px;
+      height: 280px;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.35), transparent 70%);
+      pointer-events: none;
+    }
+    .hero-meta {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .hero-pill {
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 3px 10px;
+      border-radius: 999px;
+      color: #e2e8f0;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      line-height: 1.3;
+      letter-spacing: -0.3px;
+    }
+    .hero p {
+      margin: 0;
+      color: #cbd5e1;
+      max-width: 820px;
+      font-size: 15px;
+    }
+
+    /* Summary Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 32px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .kpi-val {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 6px 0 4px;
+      color: var(--text);
+    }
+    .kpi-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    /* Section */
+    section {
+      margin-bottom: 36px;
+      scroll-margin-top: 72px;
+    }
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .section-num {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      padding: 2px 9px;
+      border-radius: 6px;
+    }
+    .section-header h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .section-sub {
+      color: var(--text-secondary);
+      margin: 0 0 18px;
+      font-size: 14px;
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: var(--radius-sm);
+      padding: 14px 18px;
+      margin: 14px 0;
+      font-size: 13.5px;
+      border-left: 4px solid;
+    }
+    .callout-blue { background: var(--primary-soft); border-color: var(--primary); color: #1e3a8a; }
+    .callout-amber { background: var(--amber-soft); border-color: var(--amber); color: #92400e; }
+    .callout-green { background: var(--green-soft); border-color: var(--green); color: #065f46; }
+    .callout-red { background: var(--red-soft); border-color: var(--red); color: #991b1b; }
+    .callout strong { font-weight: 700; }
+
+    /* Tags */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag-blue { background: var(--primary-soft); color: #1d4ed8; }
+    .tag-green { background: var(--green-soft); color: #047857; }
+    .tag-amber { background: var(--amber-soft); color: #b45309; }
+    .tag-red { background: var(--red-soft); color: #b91c1c; }
+    .tag-purple { background: var(--purple-soft); color: #6d28d9; }
+    .tag-gray { background: var(--surface-subtle); color: #334155; }
+
+    /* Interactive UI Prototype */
+    .proto-shell {
+      background: #0b1120;
+      border: 1px solid #1e293b;
+      border-radius: 14px;
+      overflow: hidden;
+      color: #e2e8f0;
+      box-shadow: var(--shadow-md);
+    }
+    .proto-topbar {
+      background: #111827;
+      border-bottom: 1px solid #1f2937;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .proto-dots { display: flex; gap: 6px; align-items: center; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .proto-body {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      min-height: 410px;
+    }
+    .proto-viewport {
+      position: relative;
+      background: radial-gradient(circle at 50% 42%, #1e293b 0%, #0f172a 75%);
+      border-right: 1px solid #1f2937;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px;
+    }
+    .proto-vp-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .proto-canvas-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 0;
+    }
+    .proto-vp-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid #334155;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .proto-sidebar {
+      padding: 14px 16px;
+      background: #0f172a;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .proto-sidebar-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #94a3b8;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .feat-item {
+      border: 1px solid #1e293b;
+      background: #162033;
+      border-radius: 9px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .feat-item:hover { border-color: #3b82f6; background: #1b2840; }
+    .feat-item.active {
+      border-color: #60a5fa;
+      background: rgba(37, 99, 235, 0.18);
+      box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.4);
+    }
+    .feat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .feat-name { font-weight: 600; font-size: 13px; color: #f8fafc; }
+    .feat-metric { font-size: 12px; color: #94a3b8; }
+    .feat-actions {
+      margin-top: 8px;
+      display: flex;
+      gap: 6px;
+    }
+    .mini-btn {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    .mini-btn:hover { border-color: #64748b; color: #fff; }
+    .mini-btn.selected-ok { background: rgba(16, 185, 129, 0.22); border-color: #10b981; color: #6ee7b7; }
+    .mini-btn.selected-bad { background: rgba(239, 68, 68, 0.22); border-color: #ef4444; color: #fca5a5; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      background: var(--surface-subtle);
+      text-align: left;
+      padding: 10px 12px;
+      font-weight: 700;
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      color: var(--text-secondary);
+    }
+    tr:last-child td { border-bottom: none; }
+    td strong { color: var(--text); }
+    tr.highlight-row { background: #f8fbff; }
+
+    /* Code */
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 16px 18px;
+      border-radius: var(--radius-sm);
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      margin: 12px 0;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--surface-subtle);
+      color: #0f172a;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    pre code {
+      background: none;
+      color: inherit;
+      padding: 0;
+    }
+
+    /* Two-column grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* Architecture SVG container */
+    .diagram-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      overflow-x: auto;
+      margin-bottom: 16px;
+    }
+
+    /* Timeline */
+    .phase-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      position: relative;
+      border-top: 4px solid var(--primary);
+    }
+    .phase-card.p2 { border-top-color: var(--purple); }
+    .phase-card.p3 { border-top-color: var(--green); }
+    .phase-card h4 { margin: 6px 0 8px; font-size: 15px; }
+    .phase-card ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-secondary); }
+    .phase-card li { margin-bottom: 5px; }
+
+    /* Checklist */
+    .decision-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 10px;
+    }
+    .decision-list li {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .q-badge {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+
+    @media (max-width: 960px) {
+      .kpi-grid, .grid-3 { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .proto-body { grid-template-columns: 1fr; }
+      .proto-viewport { border-right: none; border-bottom: 1px solid #1f2937; min-height: 300px; }
+    }
+    @media (max-width: 600px) {
+      .kpi-grid, .grid-3 { grid-template-columns: 1fr; }
+      .hero { padding: 24px; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-badge">RFC v1.0</span>
+      <span>3D 模型工艺特征体检 &amp; 3D 标框工具 · 技术方案</span>
+    </div>
+    <nav class="nav-links">
+      <a href="#product">产品形态</a>
+      <a href="#architecture">双通道架构</a>
+      <a href="#slicer-call">怎么调用切片</a>
+      <a href="#pitfalls">关键工程避坑</a>
+      <a href="#features">20维特征映射</a>
+      <a href="#schema">数据协议</a>
+      <a href="#roadmap">排期路线</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-meta">
+      <span class="hero-pill">面向：工艺团队 / 切片研发 / AI 助手</span>
+      <span class="hero-pill">形态：独立离线/内网 Web 体检工具</span>
+      <span class="hero-pill">核心机制：Mesh 几何 + 切片引擎双通道</span>
+    </div>
+    <h1>Model Feature Inspector — 独立模型特征体检与 3D 可视化标框技术方案</h1>
+    <p>
+      针对工艺侧“肉眼难以识别模型全部隐蔽工艺特征”的痛点，打造一款独立、零耦合起步的 3D 模型特征体检工具：
+      支持拖入 <code>.stl / .3mf</code> 自动识别并按类别在 3D 视图中精准高亮/框选 20 项标准测试库对应的几何与切片特征，同时沉淀为 AI 助手的特征真值标注基准。
+    </p>
+  </div>
+
+  <!-- Summary KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">核心架构</div>
+      <div class="kpi-val">Fast + Deep 双通道</div>
+      <p class="kpi-desc">Mesh 几何秒级先出图；切片引擎异步补全路径/层时间/丢失薄壁</p>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">切片调用策略</div>
+      <div class="kpi-val">V1 无头CLI → V2 直出</div>
+      <p class="kpi-desc">V1 零改源码调用现有切片软件 CLI；V2 引擎加轻量特征导出 Flag 提速 5~10x</p>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">覆盖范围</div>
+      <div class="kpi-val">20 维 → 14 原子特征</div>
+      <p class="kpi-desc">合并工艺表中重叠维度，输出正交、可量化、可标框的原子特征</p>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">额外红利</div>
+      <div class="kpi-val">AI 真值标注闭环</div>
+      <p class="kpi-desc">工艺点击“框对了/误报/漏框”，直接积累 AI 助手识别准确率评测集</p>
+    </div>
+  </div>
+
+  <!-- Section 1: Product Form & Interactive Preview -->
+  <section id="product">
+    <div class="section-header">
+      <span class="section-num">01</span>
+      <h2>产品形态与交互原型（为什么必须“独立 + 分层高亮”）</h2>
+    </div>
+    <p class="section-sub">
+      复杂模型往往同时命中 5～8 个风险特征。<strong>绝不能把所有框一次全画在模型上</strong>，而是采用「右侧体检清单 + 左侧 Three.js 3D 视口按需点亮」的交互；点击下方右侧任意特征项，可预览 4 种不同渲染图元的效果：
+    </p>
+
+    <div class="proto-shell">
+      <div class="proto-topbar">
+        <div class="proto-dots">
+          <span class="dot" style="background:#ef4444"></span>
+          <span class="dot" style="background:#f59e0b"></span>
+          <span class="dot" style="background:#10b981"></span>
+          <span style="margin-left:8px;font-weight:600;color:#f8fafc">Model Feature Inspector · 蛇年眼镜.3mf</span>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;color:#94a3b8">
+          <span>基准配置：0.4mm 喷嘴 / 0.20mm 层高 / PLA</span>
+          <span class="tag tag-green" style="background:rgba(16,185,129,0.2);color:#6ee7b7">● Fast 0.8s + Deep 6.2s 已完成</span>
+        </div>
+      </div>
+
+      <div class="proto-body">
+        <div class="proto-viewport">
+          <div class="proto-vp-head">
+            <span id="vp-mode-label">当前高亮：悬垂孤岛（3D 包围框 + 起点锚标）</span>
+            <span>左键旋转 · 滚轮缩放 · 剖面 Z 切层</span>
+          </div>
+
+          <div class="proto-canvas-wrap">
+            <!-- Interactive SVG 3D Mockup -->
+            <svg id="proto-svg" viewBox="0 0 560 300" width="100%" height="265" style="max-width:560px">
+              <defs>
+                <linearGradient id="modelGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#64748b"/>
+                  <stop offset="100%" stop-color="#334155"/>
+                </linearGradient>
+                <linearGradient id="overhangGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.85"/>
+                  <stop offset="100%" stop-color="#ef4444" stop-opacity="0.95"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Build plate perspective grid -->
+              <polygon points="65,255 495,255 435,292 125,292" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+              <line x1="160" y1="255" x2="190" y2="292" stroke="#1e293b" stroke-width="1"/>
+              <line x1="280" y1="255" x2="280" y2="292" stroke="#1e293b" stroke-width="1"/>
+              <line x1="400" y1="255" x2="370" y2="292" stroke="#1e293b" stroke-width="1"/>
+              <line x1="95" y1="273" x2="465" y2="273" stroke="#1e293b" stroke-width="1"/>
+
+              <!-- Stylized 3D Model Silhouette (complex sculptural piece with arch, tip, thin arm, island) -->
+              <!-- Main Base -->
+              <path d="M165,258 L165,165 Q165,115 215,105 L245,98 L268,46 L292,98 L335,108 Q390,120 390,175 L390,258 L330,258 L330,192 Q330,165 280,165 Q230,165 230,192 L230,258 Z"
+                    fill="url(#modelGrad)" stroke="#94a3b8" stroke-width="1.5"/>
+              <!-- Side Floating Overhang Arm / Island -->
+              <path d="M390,145 L438,145 L448,168 L412,175 L390,168 Z"
+                    fill="#475569" stroke="#94a3b8" stroke-width="1.4"/>
+              <!-- Thin vertical ear / wall on left -->
+              <path d="M126,155 L165,165 L165,180 L126,174 Z"
+                    fill="#475569" stroke="#94a3b8" stroke-width="1.3"/>
+
+              <!-- Overlay 1: Floating Island (3D BBox) -->
+              <g id="ov-island" style="display:block">
+                <rect x="398" y="136" width="58" height="48" fill="rgba(239,68,68,0.16)" stroke="#ef4444" stroke-width="2" stroke-dasharray="5,3" rx="3"/>
+                <circle cx="430" cy="171" r="5" fill="#ef4444" stroke="#fff" stroke-width="1.5"/>
+                <line x1="456" y1="146" x2="482" y2="122" stroke="#f87171" stroke-width="1.5"/>
+                <rect x="435" y="96" width="118" height="28" rx="5" fill="#7f1d1d" stroke="#ef4444"/>
+                <text x="494" y="114" fill="#fecaca" font-size="11.5" font-weight="700" text-anchor="middle">悬垂孤岛 #1 (Z=18.4mm)</text>
+              </g>
+
+              <!-- Overlay 2: Overhang + Bridge (Face Heatmap + Span line) -->
+              <g id="ov-overhang" style="display:none">
+                <path d="M230,192 Q230,165 280,165 Q330,165 330,192 L322,192 Q322,173 280,173 Q238,173 238,192 Z"
+                      fill="url(#overhangGrad)" stroke="#fca5a5" stroke-width="1"/>
+                <line x1="234" y1="168" x2="326" y2="168" stroke="#fde047" stroke-width="2.5"/>
+                <circle cx="234" cy="168" r="3.5" fill="#fde047"/>
+                <circle cx="326" cy="168" r="3.5" fill="#fde047"/>
+                <rect x="208" y="128" width="144" height="28" rx="5" fill="#78350f" stroke="#f59e0b"/>
+                <text x="280" y="146" fill="#fef08a" font-size="11.5" font-weight="700" text-anchor="middle">最大悬垂 78° · 桥接 26.4mm</text>
+              </g>
+
+              <!-- Overlay 3: Cross-Section Jump (Horizontal Z-Band Ring) -->
+              <g id="ov-jump" style="display:none">
+                <rect x="145" y="160" width="265" height="10" fill="rgba(168,85,247,0.38)" stroke="#c084fc" stroke-width="1.8" rx="2"/>
+                <line x1="105" y1="165" x2="455" y2="165" stroke="#d8b4fe" stroke-width="1.2" stroke-dasharray="4,3"/>
+                <rect x="18" y="130" width="150" height="28" rx="5" fill="#4c1d95" stroke="#a855f7"/>
+                <text x="93" y="148" fill="#e9d5ff" font-size="11.5" font-weight="700" text-anchor="middle">截面突变 Z=24.2mm (+185%)</text>
+              </g>
+
+              <!-- Overlay 4: Thin Wall Missing (Mesh vs G-code Diff) -->
+              <g id="ov-thin" style="display:none">
+                <rect x="118" y="147" width="54" height="40" fill="rgba(250,204,21,0.16)" stroke="#facc15" stroke-width="2" stroke-dasharray="4,2" rx="3"/>
+                <line x1="128" y1="164" x2="162" y2="171" stroke="#ef4444" stroke-width="3" stroke-dasharray="3,3"/>
+                <rect x="20" y="106" width="166" height="30" rx="5" fill="#713f12" stroke="#eab308"/>
+                <text x="103" y="125" fill="#fef08a" font-size="11.5" font-weight="700" text-anchor="middle">薄壁 0.34mm · 切片丢失警告</text>
+              </g>
+
+              <!-- Overlay 5: Small Layer Time Tip + Travel -->
+              <g id="ov-tip" style="display:none">
+                <rect x="248" y="38" width="64" height="62" fill="rgba(239,68,68,0.18)" stroke="#f97316" stroke-width="2" rx="4"/>
+                <polygon points="268,46 286,86 250,86" fill="rgba(249,115,22,0.5)"/>
+                <rect x="322" y="42" width="158" height="28" rx="5" fill="#7c2d12" stroke="#fb923c"/>
+                <text x="401" y="60" fill="#fed7aa" font-size="11.5" font-weight="700" text-anchor="middle">小层时间尖锥 (min 2.1s/层)</text>
+                <!-- Cross-island travel lines -->
+                <line x1="145" y1="162" x2="415" y2="155" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3,3"/>
+                <line x1="150" y1="167" x2="410" y2="160" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3,3"/>
+              </g>
+            </svg>
+          </div>
+
+          <div class="proto-vp-foot">
+            <span id="vp-source-badge">数据来源：Mesh 通道（局部 Z 极小值聚类）+ 切片验证（未加支撑）</span>
+            <span style="color:#60a5fa;font-weight:600">对应评分表：② 悬垂孤岛</span>
+          </div>
+        </div>
+
+        <div class="proto-sidebar">
+          <div class="proto-sidebar-title">
+            <span>命中的风险特征（点击切换高亮）</span>
+            <span style="color:#60a5fa">5 项命中</span>
+          </div>
+
+          <div class="feat-item active" onclick="selectFeat(this, 'ov-island', '悬垂孤岛（3D 包围框 + 起点锚标）', '数据来源：Mesh 局部 Z 极小值 + 切片支撑覆盖校验', '对应评分表：② 悬垂孤岛')">
+            <div class="feat-row">
+              <span class="feat-name">🔴 悬垂孤岛 × 1</span>
+              <span class="tag tag-red" style="background:rgba(239,68,68,0.2);color:#fca5a5">P0 必检</span>
+            </div>
+            <div class="feat-metric">起点 Z=18.4mm · 无下层托举面积 42mm²</div>
+            <div class="feat-actions" onclick="event.stopPropagation()">
+              <button class="mini-btn" onclick="markBtn(this, 'ok')">✅ 框对了</button>
+              <button class="mini-btn" onclick="markBtn(this, 'bad')">❌ 误报</button>
+            </div>
+          </div>
+
+          <div class="feat-item" onclick="selectFeat(this, 'ov-overhang', '连续悬垂 + 无支撑桥接（面片热力 + 跨距线）', '数据来源：Mesh 法向角分布 + 切片 Bridge 路径', '对应评分表：① 连续悬垂 / ④ 桥接长度')">
+            <div class="feat-row">
+              <span class="feat-name">🟠 极限悬垂 &amp; 桥接</span>
+              <span class="tag tag-amber" style="background:rgba(245,158,11,0.2);color:#fcd34d">78° / 26.4mm</span>
+            </div>
+            <div class="feat-metric">&gt;60° 面积占比 9.4% · 拱顶跨距 26.4mm</div>
+            <div class="feat-actions" onclick="event.stopPropagation()">
+              <button class="mini-btn" onclick="markBtn(this, 'ok')">✅ 框对了</button>
+              <button class="mini-btn" onclick="markBtn(this, 'bad')">❌ 误报</button>
+            </div>
+          </div>
+
+          <div class="feat-item" onclick="selectFeat(this, 'ov-jump', '截面/流量突变层（水平 Z-band 环切亮带）', '数据来源：切片每层面积 A(z) 与 Layer Time 一阶差分', '对应评分表：⑱ 不规则模型')">
+            <div class="feat-row">
+              <span class="feat-name">🟣 截面突变带 × 1</span>
+              <span class="tag tag-purple" style="background:rgba(168,85,247,0.22);color:#d8b4fe">+185%</span>
+            </div>
+            <div class="feat-metric">Z=24.2mm 层时间由 14s 骤增至 39s（易出亮哑光分界）</div>
+            <div class="feat-actions" onclick="event.stopPropagation()">
+              <button class="mini-btn" onclick="markBtn(this, 'ok')">✅ 框对了</button>
+              <button class="mini-btn" onclick="markBtn(this, 'bad')">❌ 误报</button>
+            </div>
+          </div>
+
+          <div class="feat-item" onclick="selectFeat(this, 'ov-thin', '超薄壁 & 切片丢失警告（原始轮廓 vs G-code 差集）', '数据来源：Mesh SDF 壁厚 + 切片实际外壁对比', '对应评分表：⑤ 薄壳结构 / ⑬ 微小特征')">
+            <div class="feat-row">
+              <span class="feat-name">🟡 薄壁丢失风险 × 1</span>
+              <span class="tag tag-amber" style="background:rgba(234,179,8,0.2);color:#fde047">0.34mm</span>
+            </div>
+            <div class="feat-metric">左侧细臂厚 0.34mm &lt; 线宽，默认切片已丢失 18 层</div>
+            <div class="feat-actions" onclick="event.stopPropagation()">
+              <button class="mini-btn" onclick="markBtn(this, 'ok')">✅ 框对了</button>
+              <button class="mini-btn" onclick="markBtn(this, 'bad')">❌ 误报</button>
+            </div>
+          </div>
+
+          <div class="feat-item" onclick="selectFeat(this, 'ov-tip', '小层时间尖锥 + 跨岛空移（热力框 + Travel 线束）', '数据来源：切片 G-code 逐层时间与跨岛空移提取', '对应评分表：⑲ 小层时间 / ⑳ 拉丝矩阵')">
+            <div class="feat-row">
+              <span class="feat-name">🔥 小层时间尖锥 &amp; 跨岛空移</span>
+              <span class="tag tag-blue" style="background:rgba(56,189,248,0.2);color:#7dd3fc">2.1s/层</span>
+            </div>
+            <div class="feat-metric">顶部 8.4mm 连续层时间 &lt;5s · 跨岛空移 312 次</div>
+            <div class="feat-actions" onclick="event.stopPropagation()">
+              <button class="mini-btn" onclick="markBtn(this, 'ok')">✅ 框对了</button>
+              <button class="mini-btn" onclick="markBtn(this, 'bad')">❌ 误报</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: Overall Architecture -->
+  <section id="architecture">
+    <div class="section-header">
+      <span class="section-num">02</span>
+      <h2>总体系统架构：Mesh + 切片引擎双通道异步流水线</h2>
+    </div>
+    <p class="section-sub">
+      核心设计思想：<strong>不让工艺傻等完整切片</strong>。上传或批量扫描模型后，先用 Python 几何通道在 1 秒内出第一屏特征，同时后台队列调切片引擎补齐路径/层时间/丢失薄壁等深度特征，最终汇合成一份标准 <code>features.json</code> 喂给 3D 前端。
+    </p>
+
+    <div class="diagram-box">
+      <svg viewBox="0 0 1120 340" width="100%" style="min-width:860px;display:block;margin:0 auto">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+          </marker>
+          <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+          </marker>
+        </defs>
+
+        <!-- Step 1: Input -->
+        <rect x="16" y="110" width="150" height="115" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.6"/>
+        <text x="91" y="136" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">1. 模型输入</text>
+        <text x="91" y="160" text-anchor="middle" font-size="11.5" fill="#475569">.stl / .3mf / 批量目录</text>
+        <text x="91" y="180" text-anchor="middle" font-size="11.5" fill="#475569">+ 基准工艺 Profile</text>
+        <text x="91" y="200" text-anchor="middle" font-size="11" fill="#2563eb">SHA256 缓存校验</text>
+
+        <!-- Step 2: Normalization -->
+        <rect x="206" y="110" width="150" height="115" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.6"/>
+        <text x="281" y="136" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">2. 姿态与坐标归一</text>
+        <text x="281" y="160" text-anchor="middle" font-size="11.5" fill="#1e40af">模拟贴床 Drop-to-Bed</text>
+        <text x="281" y="180" text-anchor="middle" font-size="11.5" fill="#1e40af">居中到打印平台中心</text>
+        <text x="281" y="202" text-anchor="middle" font-size="11" font-weight="700" fill="#dc2626">锁定统一世界坐标系</text>
+
+        <!-- Arrows to Dual Channels -->
+        <path d="M166,167 L206,167" stroke="#64748b" stroke-width="1.8" marker-end="url(#arr)"/>
+        <path d="M356,145 L410,92" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+        <path d="M356,190 L410,242" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+
+        <!-- Channel A: Fast Geometry -->
+        <rect x="412" y="24" width="278" height="122" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.8"/>
+        <text x="428" y="48" font-size="13" font-weight="700" fill="#065f46">通道 A：Fast 几何分析（0.3 ~ 1.5s）</text>
+        <text x="428" y="70" font-size="11.5" fill="#047857">• 技术栈：Python trimesh / Open3D / Shapely</text>
+        <text x="428" y="90" font-size="11.5" fill="#047857">• 提取：悬垂角、孤岛、壁厚 SDF、3D 窄间隙</text>
+        <text x="428" y="110" font-size="11.5" fill="#047857">  底面长宽比/尖角、高宽比、浅斜面、微浮雕</text>
+        <text x="428" y="132" font-size="11" font-weight="700" fill="#059669">→ 前端先渲染第一批框（零等待体验）</text>
+
+        <!-- Channel B: Deep Slicer -->
+        <rect x="412" y="182" width="278" height="134" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.8"/>
+        <text x="428" y="206" font-size="13" font-weight="700" fill="#92400e">通道 B：Deep 切片引擎（3 ~ 15s 异步）</text>
+        <text x="428" y="228" font-size="11.5" fill="#b45309">• V1：无头调用现有切片软件 CLI + 解析 G-code</text>
+        <text x="428" y="248" font-size="11.5" fill="#b45309">• V2：引擎内置 --dump-features-json 直出</text>
+        <text x="428" y="268" font-size="11.5" fill="#b45309">• 提取：真实 LayerTime、桥接、跨岛 Travel、</text>
+        <text x="428" y="288" font-size="11.5" fill="#b45309">  截面突变、换色频次、薄壁丢失对比、Z-seam</text>
+        <text x="428" y="305" font-size="11" font-weight="700" fill="#d97706">→ 异步推送补全并校正 3D 标注</text>
+
+        <!-- Step 4: Aggregator -->
+        <path d="M690,85 L742,145" stroke="#64748b" stroke-width="1.8" marker-end="url(#arr)"/>
+        <path d="M690,248 L742,190" stroke="#64748b" stroke-width="1.8" marker-end="url(#arr)"/>
+
+        <rect x="744" y="102" width="160" height="132" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.8"/>
+        <text x="824" y="128" text-anchor="middle" font-size="13" font-weight="700" fill="#5b21b6">3. 特征融合与聚类</text>
+        <text x="824" y="152" text-anchor="middle" font-size="11.5" fill="#6d28d9">连通域聚类 → 3D BBox</text>
+        <text x="824" y="172" text-anchor="middle" font-size="11.5" fill="#6d28d9">Mesh vs G-code 差集</text>
+        <text x="824" y="192" text-anchor="middle" font-size="11.5" fill="#6d28d9">阈值分级（P0/P1/P2）</text>
+        <text x="824" y="216" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b21b6">输出 features.json</text>
+
+        <!-- Step 5: Frontend + Feedback -->
+        <path d="M904,167 L946,167" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+
+        <rect x="948" y="70" width="156" height="195" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.6"/>
+        <text x="1026" y="98" text-anchor="middle" font-size="13" font-weight="700" fill="#f8fafc">4. Web 3D 体检器</text>
+        <text x="1026" y="124" text-anchor="middle" font-size="11.5" fill="#94a3b8">Three.js 分层高亮</text>
+        <text x="1026" y="144" text-anchor="middle" font-size="11.5" fill="#94a3b8">点击特征自动聚焦</text>
+        <text x="1026" y="164" text-anchor="middle" font-size="11.5" fill="#94a3b8">剖面切层看内部缝</text>
+        <line x1="968" y1="184" x2="1084" y2="184" stroke="#334155" stroke-width="1"/>
+        <text x="1026" y="206" text-anchor="middle" font-size="11.5" font-weight="700" fill="#6ee7b7">工艺真值标定</text>
+        <text x="1026" y="226" text-anchor="middle" font-size="11" fill="#cbd5e1">✅ 框对 / ❌ 误报 / ➕ 漏框</text>
+        <text x="1026" y="246" text-anchor="middle" font-size="11" fill="#60a5fa">导出评测集 &amp; 报告</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- Section 3: How to Call the Slicer (Core Focus!) -->
+  <section id="slicer-call">
+    <div class="section-header">
+      <span class="section-num">03</span>
+      <h2>核心攻关：怎么调用切片软件？（3 种方案深度对比）</h2>
+    </div>
+    <p class="section-sub">
+      这是整个工具最关键的技术选型。主流切片软件（Snapmaker Orca / OrcaSlicer / Bambu Studio / PrusaSlicer）均支持命令行无头运行，也提供 C++ <code>libslic3r</code> 引擎底层。下面对比三种落地路径：
+    </p>
+
+    <div class="table-wrap" style="margin-bottom:18px">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:18%">方案</th>
+            <th style="width:26%">调用方式与输出物</th>
+            <th style="width:12%">开发周期</th>
+            <th style="width:13%">单模型耗时</th>
+            <th style="width:15%">与生产切片同源度</th>
+            <th style="width:16%">推荐定位</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="highlight-row">
+            <td><strong>方案 A：无头 CLI 调用现有切片软件</strong><br><span class="tag tag-green" style="margin-top:4px">V1 强烈推荐</span></td>
+            <td>子进程调用现成可执行文件（<code>snapmaker-orca</code> / <code>orca-slicer</code>），输出 <code>.gcode.3mf</code>（内含 <code>plate_1.gcode</code> + <code>slice_info.config</code>），后端解析 G-code 结构化注释。</td>
+            <td><strong>2～3 天</strong><br>零改切片源码</td>
+            <td>中等<br>（简单 3s / 复杂 20~40s）</td>
+            <td><strong>高（95%）</strong><br>路径、桥接、层时间完全真实，仅缺部分内部中间量</td>
+            <td><strong>第一阶段 MVP 必选</strong>：先零阻力把工艺工具做出来用上</td>
+          </tr>
+          <tr class="highlight-row">
+            <td><strong>方案 B：切片引擎加轻量导出 Flag</strong><br><span class="tag tag-purple" style="margin-top:4px">V2 主力演进</span></td>
+            <td>在自家 <code>libslic3r</code> C++ 源码新增 <code>--export-features-json</code>，切完 2D 轮廓/桥接/支撑点检测后<strong>跳过稀疏填充与文本 G-code 生成</strong>，直接吐出结构化 JSON。</td>
+            <td><strong>1～2 周</strong><br>改 ~400 行 C++</td>
+            <td><strong>极快</strong><br>（0.5 ~ 3s）</td>
+            <td><strong>100% 同源</strong><br>直接拿 <code>ExPolygons</code> / <code>SupportSpotGenerator</code> / <code>Arachne</code> 内部对象</td>
+            <td><strong>第二阶段升级主力</strong>：提速 5~10 倍，且无缝复用给未来端内 AI 助手</td>
+          </tr>
+          <tr>
+            <td><strong>方案 C：纯外部开源库自研切片逻辑</strong><br><span class="tag tag-red" style="margin-top:4px">不推荐替代切片</span></td>
+            <td>用 Python <code>trimesh</code> + <code>pyclipper</code> 自己写切层、偏置、桥接和路径规划。</td>
+            <td>长且无底洞</td>
+            <td>快（1~2s）</td>
+            <td><strong>低（&lt;60%）</strong><br>无法复现 Arachne、树状支撑、真实空移与换色</td>
+            <td><strong>仅做通道 A（纯 Mesh 静态几何）</strong>，绝不用来替代切片结果</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Detailed How-to for Plan A & Plan B -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchSlicerTab(this, 'tab-plan-a')">方案 A 落地细节：无头 CLI 调用 + G-code 解析（V1）</button>
+      <button class="tab-btn" onclick="switchSlicerTab(this, 'tab-plan-b')">方案 B 落地细节：引擎内建 --dump-features-json（V2）</button>
+    </div>
+
+    <div id="tab-plan-a" class="card">
+      <h3>方案 A：无头 CLI 调用现有切片软件（OrcaSlicer / Bambu Studio / Snapmaker Orca 通用）</h3>
+      <p style="color:var(--text-secondary);margin-top:0">
+        后端用任务队列（如 FastAPI + Worker 进程池）调用切片器 CLI。关键是要<strong>锁定一套标准基准 Profile</strong>，而不是依赖本机用户乱改过的配置。
+      </p>
+
+      <pre><code># 1. 标准 CLI 调用模板（以 OrcaSlicer / Snapmaker Orca CLI 规范为例）
+# Linux 服务器无头环境需包裹 xvfb-run -a 防止 OpenGL/GTK 初始化失败
+xvfb-run -a /opt/slicer/orca-slicer \
+  --slice 0 \
+  --arrange 0 \
+  --orient 0 \
+  --load-settings "profiles/baseline_machine.json;profiles/baseline_process_0.20mm.json" \
+  --load-filaments "profiles/baseline_PLA.json" \
+  --export-3mf "/tmp/job_1024/sliced.gcode.3mf" \
+  --outputdir "/tmp/job_1024/" \
+  "/tmp/job_1024/normalized_input.3mf"
+
+# 注：
+# --arrange 0 --orient 0  极其重要！禁止切片器私自重新排盘或旋转模型，保证与前端 3D 模型坐标完全一致
+# 若输入模型本身为多色 .3mf（如麻将牌.3mf），通过解析其 3MF 元数据保留其 filament 映射，仅覆盖工艺基准参数</code></pre>
+
+      <div class="grid-2" style="margin-top:14px">
+        <div style="background:var(--surface-subtle);padding:14px 16px;border-radius:8px">
+          <strong style="display:block;margin-bottom:6px">📦 从 <code>sliced.gcode.3mf</code> 能直接抠出什么？</strong>
+          <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--text-secondary)">
+            <li><strong><code>Metadata/plate_1.gcode</code></strong>：包含每条路径的精确 <code>(X, Y, Z, E, F)</code> 及特征类型注释；</li>
+            <li><strong><code>Metadata/slice_info.config</code></strong>：包含总耗时、耗材用量、换色次数、每对象 BoundingBox；</li>
+            <li><strong><code>Metadata/plate_1.json</code></strong>：多件排盘实例坐标、物体 ID 映射。</li>
+          </ul>
+        </div>
+        <div style="background:var(--surface-subtle);padding:14px 16px;border-radius:8px">
+          <strong style="display:block;margin-bottom:6px">🔍 解析 G-code 注释直接提取 7 大特征</strong>
+          <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--text-secondary)">
+            <li><code>;TYPE:Overhang wall</code> → 精确悬垂外壁线段</li>
+            <li><code>;TYPE:Bridge</code> → 精确桥接跨距线段（按连通域求最大长度）</li>
+            <li><code>;LAYER_CHANGE</code> + <code>;Z:</code> → 每层真实打印时间 &amp; 挤出体积突变点</li>
+            <li>无 <code>E</code> 的 <code>G0/G1</code> + 跨轮廓判定 → <strong>跨岛空移拉丝线束</strong></li>
+            <li><code>T0/T1/M620</code> → 每层换色频次 + <code>;TYPE:Prime tower</code> 擦料塔位置</li>
+            <li>每层封闭外壁起点 → <strong>实际 Z-seam 接缝分布</strong></li>
+            <li>外壁栅格化 vs 原始 Mesh 切片栅格 → <strong>被切片吃掉的薄壁/微特征差集</strong></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout callout-amber" style="margin-top:14px;margin-bottom:0">
+        <strong>特别注意（.gcode 加速技巧）：</strong>为了把方案 A 的耗时压低 40%～60%，基准配置里可以把<strong>内部填充设为极低/极简（如 5% Grid 或 Lighting）、关闭 Arc Fitting（圆弧拟合）</strong>——这样 G-code 体积小、切片快、且全为直线 <code>G1</code> 段，后端解析简单 3 倍，同时完全不影响外墙、悬垂、桥接、薄壁和空移的定位精度！（测 ⑲ 精确层时间时用正常 15% 填充配置即可）
+      </div>
+    </div>
+
+    <div id="tab-plan-b" class="card" style="display:none">
+      <h3>方案 B：在切片引擎 C++ 内核新增轻量 <code>--dump-features-json</code>（V2 终极形态）</h3>
+      <p style="color:var(--text-secondary);margin-top:0">
+        等 V1 在工艺侧跑通验证了所有特征指标后，只需在自家切片源码（<code>libslic3r</code>）里挂一个极简出口，直接读取切片管线中间内存对象，<strong>不写庞大的文本 G-code，速度可做到 0.5～3 秒</strong>：
+      </p>
+
+      <pre><code>// 伪代码：在 Print::process() 关键阶段挂载只读 FeatureExtractor 钩子
+// 命令行：snapmaker-orca --dump-features-json out.json --fast-inspect model.3mf
+
+void FeatureExtractor::on_after_slice_layers(const PrintObject& obj) {
+    for (const Layer* layer : obj.layers()) {
+        // 1. 直接拿每层精确 2D ExPolygons：零误差算截面积 A(z)、周长 P(z)、孔洞数、花瓶单连通性
+        double area = area_of(layer->lslices);
+        // 2. 逐层布尔差：layer[i].lslices - layer[i-1].lslices -> 100% 精准定位悬垂孤岛和桥接区
+        auto unsupported = diff_ex(layer->lslices, prev_layer->lslices);
+        // 3. 对比原始轮廓 vs Arachne 生成的 WallToolPaths -> 直接定位被切片吃掉的薄壁/微特征
+    }
+}
+
+void FeatureExtractor::on_after_support_spots(const SupportSpotsGenerator::Result& spots) {
+    // 直接复用 Orca/Prusa 原生 SupportSpotGenerator：悬垂孤岛 + 重心倾覆稳定度现成就有！
+}
+
+void FeatureExtractor::on_after_gcode_processor(const GCodeProcessorResult& res) {
+    // 若开启深度模式，直接从内存拿每层真实 layer_time、流速、Travel 线束、换色矩阵、Z-seam 坐标
+}</code></pre>
+
+      <div class="callout callout-green" style="margin-bottom:0">
+        <strong>架构红利：</strong>方案 B 吐出的 <code>features.json</code> 与方案 A <strong>完全共用同一套数据协议</strong>！Web 前端、工艺标注系统和批量评测脚本一行代码都不用改，无缝从 V1 切换到 V2，且这套 C++ Extractor 后续可以直接给切片软件端内 AI 助手复用。
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4: Engineering Pitfalls -->
+  <section id="pitfalls">
+    <div class="section-header">
+      <span class="section-num">04</span>
+      <h2>调用切片必踩的 4 个工程深坑（提前规避）</h2>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>🎯 坑 1：坐标系错位（框和模型对不上）</h3>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0 0 8px">
+          原始 <code>.stl</code> 的原点经常不在底面中心，而切片软件导入后会自动执行 <strong>居中（Center on bed）+ 贴床（Drop to Z=0）</strong>。如果前端直接加载原始 STL，叠加 G-code 坐标，所有框都会整体飘在空中或偏出模型！
+        </p>
+        <div class="callout callout-blue" style="margin:0">
+          <strong>解法：</strong>预处理阶段先由后端将输入模型统一做一次 <code>Drop-to-Bed + Center-to-(BedX/2, BedY/2)</code>，保存为 <code>normalized.3mf</code>，<strong>前端 Three.js 和切片 CLI 全部吃这同一份归一化后的模型</strong>，并关闭 CLI 的 <code>--arrange 0 --orient 0</code>，彻底消灭偏移误差。
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>⚙️ 坑 2：配置漂移导致特征口径不一致</h3>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0 0 8px">
+          用户或工艺导出的 <code>.3mf</code> 里经常夹带了上次打印残留的“私人参数”（比如 0.12 层高、开了树状支撑、改了 0.6 喷嘴），直接切出来的“薄壁丢失/层时间”完全没有横向可比性。
+        </p>
+        <div class="callout callout-blue" style="margin:0">
+          <strong>解法：</strong>强制维护版本化的<strong>「标准体检基准 Profile」</strong>（如 <code>baseline_v1_0.4nozzle_0.20lh_PLA</code>；TPU 专项提供 <code>baseline_TPU</code>）。解析 <code>.3mf</code> 时<strong>只提取几何体、摆放姿态与多色涂色映射</strong>，统一套用基准切片参数，并把 Profile 版本写入报告头。
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>💥 坑 3：CLI 并发阻塞、弹窗卡死与内存爆炸</h3>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0 0 8px">
+          桌面切片软件不是为服务端高并发设计的：巨型高精度扫描模型（如 200 万面 <code>RoseBear</code>）单次切片可能吃掉 4~6GB 内存，且偶发弹窗或崩溃卡死子进程。
+        </p>
+        <div class="callout callout-blue" style="margin:0">
+          <strong>解法：</strong>① 独立 Worker 进程池严格限制并发数（如 <code>max_workers = CPU/4</code>）；② 每个切片子进程加硬超时（如 60s）与内存上限，超时强杀并降级只返回通道 A 几何结果；③ 按 <code>SHA256(model + profile_version)</code> 做磁盘缓存，同一模型秒级复用不重切。
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🧩 坑 4：直接把几十万条细碎面片/线段全丢给前端</h3>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0 0 8px">
+          如果把全量 G-code 的 50 万条线段或 10 万个悬垂三角面片直接序列化进 JSON 丢给浏览器，前端一定会卡死，而且画出来的框细碎得没法看。
+        </p>
+        <div class="callout callout-blue" style="margin:0">
+          <strong>解法：</strong>后端必须做<strong>空间聚类 + 抽稀</strong>：① 相邻风险面片做连通域聚类（Connected Components）合并成 Top-K 簇（忽略 &lt;2mm² 噪点），只输出簇的 3D OBB + 压缩的 <code>face_indices</code>（TypedArray/Base64）；② 跨岛 Travel 线段按高度/密度抽样聚合，保证单份 <code>features.json</code> 控在 1~3MB 以内，浏览器 60fps 丝滑渲染。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 5: 20 Criteria -> 14 Atomic Features Mapping -->
+  <section id="features">
+    <div class="section-header">
+      <span class="section-num">05</span>
+      <h2>20 项工艺评分维度 → 14 个可框选原子特征映射表</h2>
+    </div>
+    <p class="section-sub">
+      为避免工艺表中部分重叠维度（如 ③/④、⑥/⑮/⑱）导致框选打架，后端统一收拢为 <strong>14 个正交原子特征</strong>，前端展示时自动反查并标注对应的工艺评分项编号：
+    </p>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="filterFeatures(this, 'all')">全部（14 项）</button>
+      <button class="tab-btn" onclick="filterFeatures(this, 'fast')">通道 A：Mesh 几何（6 项）</button>
+      <button class="tab-btn" onclick="filterFeatures(this, 'deep')">通道 B：切片 CLI（4 项）</button>
+      <button class="tab-btn" onclick="filterFeatures(this, 'hybrid')">A + B 融合对比（4 项）</button>
+    </div>
+
+    <div class="table-wrap">
+      <table id="feature-table">
+        <thead>
+          <tr>
+            <th>原子特征 ID &amp; 名称</th>
+            <th>对应评分表</th>
+            <th>数据通道</th>
+            <th>核心提取算法</th>
+            <th>3D 渲染图元形态</th>
+            <th>建议初始告警阈值</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-ch="fast">
+            <td><strong><code>F01_OVERHANG</code></strong><br>极限悬垂面</td>
+            <td>① 连续梯度悬垂</td>
+            <td><span class="tag tag-green">通道 A · Mesh</span></td>
+            <td>面片法向 <i>n<sub>z</sub></i> &lt; &minus;cos(&theta;)，按 50&deg;/60&deg;/70&deg; 分级连通聚类</td>
+            <td>面片分级热力着色 + 极值簇 3D BBox</td>
+            <td>角度 &gt; 55° 且连续面积 &gt; 10mm²</td>
+          </tr>
+          <tr data-ch="hybrid">
+            <td><strong><code>F02_FLOATING_ISLAND</code></strong><br>悬垂孤岛</td>
+            <td>② 悬垂孤岛</td>
+            <td><span class="tag tag-purple">A+B 融合</span></td>
+            <td>Mesh 局部 Z 极小值检测 + 切片逐层差集验证是否无下层支撑</td>
+            <td><strong>红色 3D 包围框 + 起点圆点锚标</strong></td>
+            <td>任意悬空起始孤岛（一票否决项）</td>
+          </tr>
+          <tr data-ch="deep">
+            <td><strong><code>F03_BRIDGE_SPAN</code></strong><br>无支撑桥接</td>
+            <td>④ 桥接长度<br>③ 多孔镂空</td>
+            <td><span class="tag tag-amber">通道 B · 切片</span></td>
+            <td>提取切片 <code>;TYPE:Bridge</code> 路径段，按连通域统计最大跨距</td>
+            <td>桥接带高亮 + <strong>起止跨距尺寸线 (mm)</strong></td>
+            <td>单段桥接长度 &gt; 10mm</td>
+          </tr>
+          <tr data-ch="hybrid">
+            <td><strong><code>F04_THIN_WALL_LOSS</code></strong><br>薄壳与切片丢失微特征</td>
+            <td>⑤ 薄壳结构<br>⑬ 微小特征</td>
+            <td><span class="tag tag-purple">A+B 融合</span></td>
+            <td>Mesh 反向射线 SDF 测局部壁厚 + <strong>对比原始轮廓与 G-code 外壁差集</strong></td>
+            <td>薄壳黄透高亮；<strong>切片丢失区红虚线框</strong></td>
+            <td>壁厚 &lt; 0.85mm；丢失特征即标 P0</td>
+          </tr>
+          <tr data-ch="fast">
+            <td><strong><code>F05_NARROW_GAP</code></strong><br>窄间隙 / 孔公差 / 铰链缝</td>
+            <td>⑪ 5类孔公差<br>⑫ 铰链模型</td>
+            <td><span class="tag tag-green">通道 A · Mesh</span></td>
+            <td>BVH 加速近邻查询：检测法向相对且距离在 0.05~0.5mm 的壁面对 + 封闭内孔识别</td>
+            <td>窄缝区 3D 框 + 标出最小间隙 mm（支持剖面查看）</td>
+            <td>间隙 ≤ 0.40mm（提示防粘连/禁支撑）</td>
+          </tr>
+          <tr data-ch="fast">
+            <td><strong><code>F06_BED_WARP_RISK</code></strong><br>底面翘曲长宽比与尖角</td>
+            <td>⑦ 底部翘曲长宽比<br>⑧ 大平面直角盒子</td>
+            <td><span class="tag tag-green">通道 A · Mesh</span></td>
+            <td>提取 Z≈0 首层接触轮廓，算最小外接矩形（OBB）长宽比、最大跨度及 ≤95° 凸尖角</td>
+            <td>底面 OBB 尺寸框 + <strong>尖角红圈标记</strong></td>
+            <td>长宽比 &gt; 4:1 或跨度 &gt; 120mm 且含尖角</td>
+          </tr>
+          <tr data-ch="fast">
+            <td><strong><code>F07_TALL_SLENDER</code></strong><br>瘦高与倾覆稳定度</td>
+            <td>⑨ 瘦高模型(20:1)<br>⑩ 底部小接触</td>
+            <td><span class="tag tag-green">通道 A · Mesh</span></td>
+            <td>总高 / 首层凸包最小宽（高宽比）+ 质心垂直投影到首层凸包边缘最小距离</td>
+            <td>整体虚线外框 + 高度标尺 + 重心垂线</td>
+            <td>高宽比 &gt; 8:1 或底面接触占比极小</td>
+          </tr>
+          <tr data-ch="fast">
+            <td><strong><code>F08_SHALLOW_DOME</code></strong><br>浅斜面穹顶（台阶区）</td>
+            <td>⑩ 穹顶和底部</td>
+            <td><span class="tag tag-green">通道 A · Mesh</span></td>
+            <td>筛选法向朝上且倾角在 2°~22° 之间的连续曲面片（非纯水平顶面）</td>
+            <td>顶面浅蓝/青色面片高亮（提示开可变层高）</td>
+            <td>连续浅斜面面积 &gt; 50mm²</td>
+          </tr>
+          <tr data-ch="hybrid">
+            <td><strong><code>F09_MICRO_RELIEF</code></strong><br>浅浮雕 / 凹凸文字区</td>
+            <td>⑭ 凹凸文字</td>
+            <td><span class="tag tag-purple">A+B 融合</span></td>
+            <td>检测平面基底上高度 0.2~2.5mm、局部笔画宽度 &lt;1.2mm 的密集凹凸聚类 + 检查是否命中顶面熨烫</td>
+            <td>紧贴表面的 <strong>2D 局部框选</strong> + 笔画最小宽度标注</td>
+            <td>细笔画宽 &lt; 1.0mm（提示关熨烫/开 Arachne）</td>
+          </tr>
+          <tr data-ch="fast">
+            <td><strong><code>F10_COMPLEX_DETAIL</code></strong><br>高频微纹理 &amp; 多孔格栅</td>
+            <td>⑥ 复杂表面<br>③ 多孔镂空</td>
+            <td><span class="tag tag-green">通道 A · Mesh</span></td>
+            <td>局部曲率方差 + 短边密度（边长 &lt;0.5mm 占比）+ 拓扑孔洞密度</td>
+            <td>表面密度热力图 + Top-3 高密区局部框</td>
+            <td>高曲率/短边聚集区占比超阈值</td>
+          </tr>
+          <tr data-ch="deep">
+            <td><strong><code>F11_SECTION_JUMP</code></strong><br>截面与层时间突变带</td>
+            <td>⑱ 不规则模型</td>
+            <td><span class="tag tag-amber">通道 B · 切片</span></td>
+            <td>对每层挤出面积 <i>A(z)</i> 与真实层时间 <i>T(z)</i> 求一阶相对跳变率</td>
+            <td><strong>环绕模型的水平 Z-band 亮带</strong></td>
+            <td>相邻 3 层截面积或层时间跳变 &gt; 120%</td>
+          </tr>
+          <tr data-ch="deep">
+            <td><strong><code>F12_SMALL_LAYER_TIME</code></strong><br>小层时间尖锥</td>
+            <td>⑲ 小层时间尖锥</td>
+            <td><span class="tag tag-amber">通道 B · 切片</span></td>
+            <td>连续多层 <code>layer_time &lt; threshold</code> 且局部等效半径 ≤ 2mm</td>
+            <td>尖端区域 <strong>热力红框 + 最短层时间标牌</strong></td>
+            <td>连续 ≥ 5 层单层时间 &lt; 6s</td>
+          </tr>
+          <tr data-ch="deep">
+            <td><strong><code>F13_STRINGING_TRAVEL</code></strong><br>高频跨岛空移 &amp; 多色切换</td>
+            <td>⑳ 拉丝矩阵<br>⑯ 多色小特征</td>
+            <td><span class="tag tag-amber">通道 B · 切片</span></td>
+            <td>统计跨孤立轮廓的 <code>Travel</code> 次数/跨距分布；解析多色 3MF 每层换色数与小色块面积</td>
+            <td><strong>跨岛空移高亮线束</strong> + 高频换色 Z 区间标尺</td>
+            <td>单层跨岛空移 ≥ 3 次 或 换色频繁区</td>
+          </tr>
+          <tr data-ch="hybrid">
+            <td><strong><code>F14_SMOOTH_SEAM_VASE</code></strong><br>光滑曲面接缝 &amp; 花瓶拓扑</td>
+            <td>⑮ 连续不规则曲面<br>⑰ 螺旋花瓶模型</td>
+            <td><span class="tag tag-purple">A+B 融合</span></td>
+            <td>大面积无锐棱光滑曲面检测 + 切片 Z-seam 落点叠加；逐层轮廓数恒等于 1 判定花瓶可行性</td>
+            <td>光面柔和描边 + <strong>醒目 Z-seam 接缝线</strong> / 花瓶绿标</td>
+            <td>无锐角藏缝光面 或 满足单壁花瓶拓扑</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Section 6: JSON Schema -->
+  <section id="schema">
+    <div class="section-header">
+      <span class="section-num">06</span>
+      <h2>统一输出协议：<code>features.json</code>（前后端 &amp; V1/V2 共用契约）</h2>
+    </div>
+    <p class="section-sub">
+      只要把这份 JSON 契约定死，V1 用 Python+CLI 生成，V2 换成 C++ 切片引擎直出，前端 3D 渲染器与工艺标注库完全零改动：
+    </p>
+
+    <div class="card">
+      <pre><code>{
+  "schema_version": "1.0",
+  "model": {
+    "filename": "蛇年眼镜.3mf",
+    "sha256": "a94f...c812",
+    "normalized_mesh_url": "/artifacts/job_1024/normalized.glb",
+    "bed_transform": { "tx": 128.0, "ty": 128.0, "tz": 0.0, "bed_size": [256, 256, 256] },
+    "bbox_mm": { "min": [62.4, 91.2, 0.0], "max": [193.6, 164.8, 48.2] }
+  },
+  "slicer_context": {
+    "engine": "snapmaker-orca-cli-v2.2",
+    "mode": "v1_headless_gcode",
+    "baseline_profile": "baseline_0.4nozzle_0.20lh_PLA_v1",
+    "elapsed_ms": { "fast_mesh": 740, "deep_slice": 5820 }
+  },
+  "features": [
+    {
+      "id": "feat_001",
+      "type": "F02_FLOATING_ISLAND",
+      "label": "悬垂孤岛",
+      "mapped_scoring_items": ["② 悬垂孤岛"],
+      "source": "hybrid",
+      "severity": "P0",
+      "metrics": { "z_start_mm": 18.4, "unsupported_area_mm2": 42.3, "count": 1 },
+      "render": {
+        "primitive": "bbox_and_pin",
+        "color": "#ef4444",
+        "bbox": [[152.1, 118.0, 18.0], [174.5, 136.2, 26.8]],
+        "pin_point": [163.2, 127.4, 18.4],
+        "camera_hint": { "eye": [210, 170, 45], "target": [163.2, 127.4, 21.0] }
+      },
+      "process_review": { "status": "pending", "comment": "" }
+    },
+    {
+      "id": "feat_002",
+      "type": "F11_SECTION_JUMP",
+      "label": "截面/层时间突变带",
+      "mapped_scoring_items": ["⑱ 不规则模型"],
+      "source": "deep_slice",
+      "severity": "P1",
+      "metrics": { "z_mm": 24.2, "area_change_pct": 185, "layer_time_before_s": 14.2, "layer_time_after_s": 39.1 },
+      "render": {
+        "primitive": "z_band",
+        "color": "#a855f7",
+        "z_range": [23.8, 24.6]
+      }
+    },
+    {
+      "id": "feat_003",
+      "type": "F04_THIN_WALL_LOSS",
+      "label": "薄壁切片丢失",
+      "mapped_scoring_items": ["⑤ 薄壳结构", "⑬ 微小特征"],
+      "source": "hybrid",
+      "severity": "P0",
+      "metrics": { "min_thickness_mm": 0.34, "missing_layers": 18 },
+      "render": {
+        "primitive": "face_highlight_and_bbox",
+        "color": "#eab308",
+        "face_indices_b64": "eJzt0...（压缩后的三角面片索引数组）",
+        "bbox": [[64.0, 120.1, 14.0], [82.5, 132.0, 22.4]]
+      }
+    }
+  ]
+}</code></pre>
+    </div>
+  </section>
+
+  <!-- Section 7: Roadmap -->
+  <section id="roadmap">
+    <div class="section-header">
+      <span class="section-num">07</span>
+      <h2>分阶段落地路线（建议 2 周交付工艺首版）</h2>
+    </div>
+
+    <div class="grid-3">
+      <div class="phase-card">
+        <span class="tag tag-blue">V1 · 第 1～2 周（最快见效）</span>
+        <h4>独立体检工具 MVP（零改切片源码）</h4>
+        <ul>
+          <li>搭好本地/内网 Web 工具（FastAPI + Three.js）</li>
+          <li>跑通 <strong>坐标归一化 + 无头调用现有切片 CLI + G-code 解析器</strong></li>
+          <li>优先上线 <strong>Top 8 隐蔽特征</strong>（孤岛、悬垂、桥接、薄壁丢失、窄间隙、截面突变、小层时间、浅斜面）</li>
+          <li>支持把工艺 20 个标准模型一键批跑，生成可分享的 HTML 体检报告</li>
+        </ul>
+      </div>
+
+      <div class="phase-card p2">
+        <span class="tag tag-purple">V2 · 第 3～5 周（提速与闭环）</span>
+        <h4>引擎同源直出 + 真值标注闭环</h4>
+        <ul>
+          <li>根据工艺在 V1 上的“误报/漏框”反馈收敛全部 14 项特征阈值</li>
+          <li>在切片引擎 C++ 侧加 <code>--dump-features-json</code>，跳过无效填充与文本 G-code，速度提至 <strong>1~3s</strong></li>
+          <li>补齐多色换色、跨岛拉丝线束、Z-seam 叠加与剖面切层功能</li>
+          <li>输出 <strong>特征识别准确率评测表</strong>，供 AI 助手调参模块直接消费</li>
+        </ul>
+      </div>
+
+      <div class="phase-card p3">
+        <span class="tag tag-green">V3 · 后续演进（产品化）</span>
+        <h4>沉淀进切片软件端内 AI 诊断视图</h4>
+        <ul>
+          <li>V2 的 C++ FeatureExtractor 直接并入客户端主线</li>
+          <li>切片软件准备页新增“AI 模型体检”视图，复用原生 OpenGL 着色与线框</li>
+          <li>每个高亮特征直接绑定 AI 推荐参数（点击特征即可一键应用修复策略）</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 8: Open Decisions -->
+  <section id="decisions">
+    <div class="section-header">
+      <span class="section-num">08</span>
+      <h2>启动前建议先拍板的 4 个小问题</h2>
+    </div>
+
+    <ul class="decision-list">
+      <li>
+        <div class="q-badge">Q1</div>
+        <div>
+          <strong>你们当前主力切片软件底座是什么？</strong>
+          <div style="color:var(--text-secondary);font-size:13px">若是 Snapmaker Orca（OrcaSlicer/Bambu Studio 分支），方案 A 的 CLI 参数和 G-code 注释规范几乎开箱即用；确认后我可以直接写出对应的真实 CLI 封装与解析脚本。</div>
+        </div>
+      </li>
+      <li>
+        <div class="q-badge">Q2</div>
+        <div>
+          <strong>部署形态：工艺本机桌面运行，还是搭一台内网 Web 服务？</strong>
+          <div style="color:var(--text-secondary);font-size:13px">更推荐<strong>内网 Web 服务（Docker 打包 Python + Linux 无头切片器）</strong>：工艺同学打开浏览器上传模型就能看，免去每台电脑配环境、装版本、同步基准 Profile 的麻烦，而且所有标注数据天然集中入库。</div>
+        </div>
+      </li>
+      <li>
+        <div class="q-badge">Q3</div>
+        <div>
+          <strong>切片通道是否允许先采用“方案 A（3~15 秒异步等待）”起步？</strong>
+          <div style="color:var(--text-secondary);font-size:13px">Mesh 通道 1 秒内先出图，切片通道后台异步 3~15 秒补齐，对工艺评测和批跑测试库来说体验已经非常好；无需等切片 C++ 排期就能立刻开工。</div>
+        </div>
+      </li>
+      <li>
+        <div class="q-badge">Q4</div>
+        <div>
+          <strong>工艺团队现阶段最想先看哪 3~5 个模型跑出实测效果？</strong>
+          <div style="color:var(--text-secondary);font-size:13px">建议优先挑 <code>tails.stl</code>（孤岛）、<code>Robin+Mask.3mf</code>（薄壳）、<code>骨鞭.3mf</code>（窄间隙）、<code>蛇年眼镜.3mf</code>（截面突变）、<code>klauen.3mf</code>（尖锥小层时间）做 V1 验收样板。</div>
+        </div>
+      </li>
+    </ul>
+  </section>
+
+</main>
+
+<script>
+  function selectFeat(el, overlayId, vpTitle, srcText, scoreText) {
+    document.querySelectorAll('.feat-item').forEach(i => i.classList.remove('active'));
+    el.classList.add('active');
+    ['ov-island', 'ov-overhang', 'ov-jump', 'ov-thin', 'ov-tip'].forEach(id => {
+      document.getElementById(id).style.display = (id === overlayId) ? 'block' : 'none';
+    });
+    document.getElementById('vp-mode-label').textContent = '当前高亮：' + vpTitle;
+    document.getElementById('vp-source-badge').textContent = srcText;
+    document.querySelector('.proto-vp-foot span:last-child').textContent = scoreText;
+  }
+
+  function markBtn(btn, type) {
+    const parent = btn.parentElement;
+    parent.querySelectorAll('.mini-btn').forEach(b => b.classList.remove('selected-ok', 'selected-bad'));
+    btn.classList.add(type === 'ok' ? 'selected-ok' : 'selected-bad');
+  }
+
+  function switchSlicerTab(btn, targetId) {
+    btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    ['tab-plan-a', 'tab-plan-b'].forEach(id => {
+      document.getElementById(id).style.display = (id === targetId) ? 'block' : 'none';
+    });
+  }
+
+  function filterFeatures(btn, ch) {
+    btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('#feature-table tbody tr').forEach(tr => {
+      tr.style.display = (ch === 'all' || tr.dataset.ch === ch) ? '' : 'none';
+    });
+  }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Model Feature Inspector — 3D 模型工艺特征体检工具</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="header-left">
+        <span class="logo-badge">MFI v0.1</span>
+        <span class="app-title">3D 模型工艺特征体检 &amp; 标框工具</span>
+        <span id="slicer-badge" class="status-pill">正在检测切片引擎...</span>
+      </div>
+
+      <div class="header-actions">
+        <select id="material-select" class="ctrl-select" title="基准耗材配置">
+          <option value="PLA">基准配置: PLA (0.4 / 0.20mm)</option>
+          <option value="TPU">基准配置: TPU (0.4 / 0.20mm)</option>
+        </select>
+        <label class="ctrl-check" title="开启后台调用本机切片器 CLI 补全层时间/桥接/空移/薄壁丢失">
+          <input type="checkbox" id="deep-toggle" checked />
+          <span>启用切片通道</span>
+        </label>
+        <label class="btn btn-primary" for="file-input">
+          <span>+ 上传模型 (.stl/.3mf)</span>
+          <input id="file-input" type="file" accept=".stl,.3mf,.obj,.ply" hidden />
+        </label>
+        <button id="btn-export" class="btn btn-ghost" disabled>导出 features.json</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Pane Workspace -->
+    <div class="workspace">
+      <!-- Left Rail: Samples & Recent Jobs -->
+      <aside class="left-rail">
+        <div class="rail-section">
+          <div class="rail-title">内置测试样板</div>
+          <div id="samples-list" class="rail-list">
+            <div class="muted-hint">加载中...</div>
+          </div>
+        </div>
+        <div class="rail-section" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+          <div class="rail-title">
+            <span>历史体检记录</span>
+            <button id="btn-refresh-jobs" class="icon-btn" title="刷新列表">↻</button>
+          </div>
+          <div id="jobs-list" class="rail-list" style="overflow-y:auto;flex:1;">
+            <div class="muted-hint">暂无记录</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center: Three.js 3D Viewport -->
+      <main class="viewport-pane">
+        <div id="drop-overlay" class="drop-overlay hidden">
+          <div class="drop-box">松手上传 3D 模型（.stl / .3mf / .obj）开始特征体检</div>
+        </div>
+
+        <div id="viewport-hud-top" class="hud-top">
+          <div id="model-meta-pill" class="hud-pill">未加载模型 · 请拖入或从左侧选择样板</div>
+          <div id="channel-status-pill" class="hud-pill hidden"></div>
+        </div>
+
+        <div id="three-container" class="three-container"></div>
+
+        <!-- Bottom 3D Controls -->
+        <div class="hud-bottom">
+          <div class="hud-group">
+            <button id="btn-reset-cam" class="hud-btn">重置视角</button>
+            <button id="btn-show-all" class="hud-btn">显示全部框</button>
+            <button id="btn-clear-hl" class="hud-btn">仅看白模</button>
+            <button id="btn-wireframe" class="hud-btn">线框</button>
+          </div>
+          <div class="hud-group clip-group">
+            <label for="clip-slider">Z 剖面切层:</label>
+            <input id="clip-slider" type="range" min="0" max="100" value="100" step="0.5" />
+            <span id="clip-val" class="clip-val">全高</span>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right Sidebar: Feature Checklist & Process Review -->
+      <aside class="right-panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">特征体检清单</div>
+            <div id="feature-stats" class="panel-sub">点击任意特征即可在 3D 视图中单独框选聚焦</div>
+          </div>
+          <button id="btn-add-missed" class="btn btn-sm btn-ghost" disabled>+ 登记漏框</button>
+        </div>
+
+        <!-- Detail box for currently selected feature -->
+        <div id="selected-detail" class="selected-detail hidden"></div>
+
+        <!-- Feature cards -->
+        <div id="feature-list" class="feature-list">
+          <div class="empty-state">
+            <div style="font-size:28px;margin-bottom:8px;">🧭</div>
+            <div>拖入 <code>.stl / .3mf</code> 模型，或点击左侧内置样板开始体检。</div>
+          </div>
+        </div>
+
+        <!-- Missed notes list -->
+        <div id="missed-section" class="missed-section hidden">
+          <div class="rail-title">工艺登记的漏框记录</div>
+          <div id="missed-list"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Modal: Report Missed Feature -->
+  <div id="missed-modal" class="modal hidden">
+    <div class="modal-card">
+      <h3>➕ 登记漏框特征（补充 AI 真值库）</h3>
+      <label class="form-label">对应工艺评分维度</label>
+      <select id="missed-scoring-select" class="ctrl-select" style="width:100%;margin-bottom:10px;">
+        <option value="① 连续梯度悬垂">① 连续梯度悬垂</option>
+        <option value="② 悬垂孤岛">② 悬垂孤岛</option>
+        <option value="③ 多孔镂空">③ 多孔镂空</option>
+        <option value="④ 桥接长度">④ 桥接长度</option>
+        <option value="⑤ 薄壳结构">⑤ 薄壳结构</option>
+        <option value="⑥ 复杂表面">⑥ 复杂表面</option>
+        <option value="⑦ 底部翘曲长宽比">⑦ 底部翘曲长宽比</option>
+        <option value="⑧ 大平面直角薄壁盒子">⑧ 大平面直角薄壁盒子</option>
+        <option value="⑨ 瘦高模型（20:1）">⑨ 瘦高模型（20:1）</option>
+        <option value="⑩ 穹顶和底部">⑩ 穹顶和底部</option>
+        <option value="⑪ 5类孔公差">⑪ 5类孔公差</option>
+        <option value="⑫ 铰链模型">⑫ 铰链模型</option>
+        <option value="⑬ 微小特征">⑬ 微小特征</option>
+        <option value="⑭ 凹凸文字">⑭ 凹凸文字</option>
+        <option value="⑮ 连续不规则曲面">⑮ 连续不规则曲面</option>
+        <option value="⑯ 多色小特征">⑯ 多色小特征</option>
+        <option value="⑰ 螺旋花瓶模型">⑰ 螺旋花瓶模型</option>
+        <option value="⑱ 不规则模型">⑱ 不规则模型</option>
+        <option value="⑲ 小层时间尖锥">⑲ 小层时间尖锥</option>
+        <option value="⑳ 拉丝矩阵">⑳ 拉丝矩阵</option>
+      </select>
+      <label class="form-label">漏框位置与说明</label>
+      <textarea id="missed-note-input" rows="3" class="form-textarea" placeholder="例：左侧耳根下方约 Z=15mm 处存在微小悬空未标出"></textarea>
+      <div class="modal-actions">
+        <button id="btn-cancel-missed" class="btn btn-ghost">取消</button>
+        <button id="btn-submit-missed" class="btn btn-primary">提交登记</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

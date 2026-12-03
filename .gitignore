@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime artifacts & caches
+data/jobs/
+data/cache/
+profiles/.cache/
+*.gcode
+*.gcode.3mf
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/
+*.log
+node_modules/

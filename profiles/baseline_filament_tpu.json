@@ -1,0 +1,17 @@
+{
+  "type": "filament",
+  "name": "MFI_Baseline_TPU",
+  "from": "system",
+  "instantiation": "true",
+  "compatible_printers": ["MFI_Baseline_0.4"],
+  "filament_type": ["TPU"],
+  "nozzle_temperature": ["225"],
+  "nozzle_temperature_initial_layer": ["225"],
+  "hot_plate_temp": ["45"],
+  "hot_plate_temp_initial_layer": ["45"],
+  "filament_diameter": ["1.75"],
+  "filament_flow_ratio": ["1.0"],
+  "filament_max_volumetric_speed": ["4"],
+  "slow_down_layer_time": ["8"],
+  "slow_down_min_speed": ["15"]
+}

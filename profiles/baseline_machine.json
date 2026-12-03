@@ -1,0 +1,18 @@
+{
+  "type": "machine",
+  "name": "MFI_Baseline_0.4",
+  "from": "system",
+  "instantiation": "true",
+  "gcode_flavor": "marlin",
+  "nozzle_diameter": ["0.4"],
+  "printable_area": ["0x0", "270x0", "270x270", "0x270"],
+  "printable_height": "270",
+  "layer_change_gcode": "G92 E0",
+  "before_layer_change_gcode": ";BEFORE_LAYER_CHANGE\nG92 E0",
+  "machine_start_gcode": "G28\nM83",
+  "machine_end_gcode": "M104 S0",
+  "use_relative_e_distances": "1",
+  "retraction_length": ["0.8"],
+  "retraction_speed": ["35"],
+  "z_hop": ["0.4"]
+}
