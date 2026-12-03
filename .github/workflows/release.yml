@@ -93,14 +93,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME}"
+          cat <<'EOF' > release_notes.md
+          自动构建发布的跨平台独立桌面应用（无需配置 Python 环境）：
+          - **macOS (Apple Silicon)**：`Model-Feature-Inspector-macOS-arm64.dmg`（拖入 Applications 即可双击运行）
+          - **Windows (x64)**：`Model-Feature-Inspector-Windows-x64.zip`（解压后双击 `ModelFeatureInspector.exe` 运行）
+
+          支持自动探测本机 Snapmaker Orca / OrcaSlicer / Bambu Studio 进行双通道特征体检与 3D 可视化标框。
+          EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-assets/* --clobber
           else
             gh release create "$TAG" release-assets/* \
               --title "${TAG} — Model Feature Inspector (macOS + Windows)" \
-              --notes "自动构建发布的跨平台独立桌面应用（无需配置 Python 环境）：
-- **macOS (Apple Silicon)**：\`Model-Feature-Inspector-macOS-arm64.dmg\`（拖入 Applications 即可双击运行）
-- **Windows (x64)**：\`Model-Feature-Inspector-Windows-x64.zip\`（解压后双击 \`ModelFeatureInspector.exe\` 运行）
-
-支持自动探测本机 Snapmaker Orca / OrcaSlicer / Bambu Studio 进行双通道特征体检与 3D 可视化标框。"
+              --notes-file release_notes.md
           fi
