@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import uuid
+import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -13,7 +14,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .config import AppConfig, JOBS_DIR, PROJECT_ROOT, WEB_DIR, discover_slicer
+from .config import AppConfig, JOBS_DIR, SAMPLES_DIR, WEB_DIR, discover_slicer
 from .pipeline import (
     add_missed_note,
     list_jobs,
@@ -28,9 +29,20 @@ app = FastAPI(title="Model Feature Inspector", version="0.1.0")
 
 _config = AppConfig()
 _executor = ThreadPoolExecutor(max_workers=_config.max_slicer_workers)
+_runtime_url = "http://127.0.0.1:8765"
 
 ALLOWED_EXTENSIONS = {".stl", ".3mf", ".obj", ".ply"}
-SAMPLES_DIR = PROJECT_ROOT / "samples"
+
+
+def set_runtime_url(url: str) -> None:
+    global _runtime_url
+    _runtime_url = url
+
+
+@app.post("/api/open-browser")
+def api_open_browser():
+    webbrowser.open(_runtime_url)
+    return {"ok": True, "url": _runtime_url}
 
 
 @app.get("/api/health")

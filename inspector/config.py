@@ -3,17 +3,48 @@
 from __future__ import annotations
 
 import os
+import platform
 import shutil
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = PROJECT_ROOT / "data"
+
+def is_frozen_app() -> bool:
+    return bool(getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"))
+
+
+def _resolve_resource_root() -> Path:
+    if is_frozen_app():
+        return Path(getattr(sys, "_MEIPASS"))
+    return Path(__file__).resolve().parent.parent
+
+
+def _resolve_data_root() -> Path:
+    env_data = os.environ.get("MFI_DATA_DIR")
+    if env_data:
+        return Path(env_data).expanduser().resolve()
+    if is_frozen_app():
+        sys_name = platform.system()
+        if sys_name == "Darwin":
+            base = Path.home() / "Library" / "Application Support" / "ModelFeatureInspector"
+        elif sys_name == "Windows":
+            base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "ModelFeatureInspector"
+        else:
+            base = Path.home() / ".local" / "share" / "ModelFeatureInspector"
+        base.mkdir(parents=True, exist_ok=True)
+        return base
+    return Path(__file__).resolve().parent.parent / "data"
+
+
+PROJECT_ROOT = _resolve_resource_root()
+DATA_DIR = _resolve_data_root()
 JOBS_DIR = DATA_DIR / "jobs"
 REVIEWS_DIR = DATA_DIR / "reviews"
 CACHE_DIR = DATA_DIR / "cache"
 PROFILES_DIR = PROJECT_ROOT / "profiles"
+SAMPLES_DIR = PROJECT_ROOT / "samples"
 WEB_DIR = PROJECT_ROOT / "web"
 
 

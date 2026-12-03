@@ -16,6 +16,12 @@ profiles/.cache/
 *.gcode
 *.gcode.3mf
 
+# Packaging build outputs
+build/
+dist/
+packaging/AppIcon.iconset/
+packaging/AppIcon.icns
+
 # OS & Editors
 .DS_Store
 .vscode/

@@ -22,6 +22,13 @@ mfi serve
 # 3. 命令行单模型体检或批量扫描测试库
 mfi inspect samples/benchmark_combo.stl --out report.json
 mfi batch ./my_models_dir --out-dir ./batch_reports
+
+# 4. 一键打包为独立 macOS 桌面应用 (.app + .dmg，无需目标机器安装 Python)
+uv pip install -e ".[desktop]"
+./packaging/build_macos.sh
+# 产出：
+#   dist/Model Feature Inspector.app
+#   dist/Model-Feature-Inspector-macOS-arm64.dmg
 ```
 
 ## 文档与规范

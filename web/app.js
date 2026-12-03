@@ -757,9 +757,23 @@ function bindEvents() {
     }
   });
 
-  document.getElementById('btn-export').addEventListener('click', () => {
+  document.getElementById('btn-export').addEventListener('click', async () => {
     if (!currentReport) return;
-    window.open(`/api/jobs/${currentReport.job_id}/export`, '_blank');
+    const res = await fetch(`/api/jobs/${currentReport.job_id}/export`);
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${currentReport.model.filename}_features.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('btn-open-browser')?.addEventListener('click', async () => {
+    await fetch('/api/open-browser', { method: 'POST' });
   });
 
   document.getElementById('btn-refresh-jobs').addEventListener('click', refreshJobsList);
