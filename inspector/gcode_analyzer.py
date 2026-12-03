@@ -63,6 +63,7 @@ class GCodeAnalysisOutput:
     seam_points: List[List[float]]
     missing_thin_bboxes: List[List[List[float]]]
     missing_thin_point_count: int
+    layer_profile: List[Dict[str, float]] = field(default_factory=list)
 
 
 def _parse_gcode(gcode_path: Path, th: FeatureThresholds) -> Tuple[
@@ -606,6 +607,19 @@ def analyze_gcode(
         step = max(1, len(seam_pts) // 500)
         seam_pts = seam_pts[::step][:500]
 
+    # Build downsampled per-layer telemetry curve (<= 160 points) for UI sparkline
+    non_empty_layers = [ly for ly in layers if ly.extruded_e > 1e-4]
+    step_l = max(1, len(non_empty_layers) // 160)
+    layer_profile = [
+        {
+            "z": round(ly.z, 2),
+            "time_s": round(ly.print_time_s, 2),
+            "extruded_e": round(ly.extruded_e, 2),
+            "travels": ly.cross_travels,
+        }
+        for ly in non_empty_layers[::step_l]
+    ]
+
     return GCodeAnalysisOutput(
         features=features,
         layer_count=len(layers),
@@ -614,4 +628,5 @@ def analyze_gcode(
         seam_points=seam_pts,
         missing_thin_bboxes=missing_bboxes,
         missing_thin_point_count=missing_count,
+        layer_profile=layer_profile,
     )

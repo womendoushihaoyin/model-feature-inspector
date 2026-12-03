@@ -6,6 +6,7 @@ let currentReport = null;
 let selectedFeatureId = null;
 let showAllMode = false;
 let wireframeMode = false;
+let labelsVisible = true;
 let pollTimer = null;
 
 // Three.js objects
@@ -16,6 +17,7 @@ let overlayGroup = null;
 let bedGroup = null;
 let clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 9999);
 let camAnim = null;
+let activeLabels = []; // { pos: THREE.Vector3, el: HTMLElement }
 
 // ---------- Binary STL Loader (Exact Z-up, 1:1 face index match) ----------
 function parseBinarySTL(buffer) {
@@ -43,12 +45,11 @@ function parseBinarySTL(buffer) {
       normals[idx + 1] = ny;
       normals[idx + 2] = nz;
 
-      // Default neutral model slate-silver
       colors[idx] = 0.64;
       colors[idx + 1] = 0.70;
       colors[idx + 2] = 0.78;
     }
-    offset += 2; // attribute byte count
+    offset += 2;
   }
 
   const geom = new THREE.BufferGeometry();
@@ -65,7 +66,6 @@ function initThree() {
   const container = document.getElementById('three-container');
   scene = new THREE.Scene();
 
-  // 3D Printing Z-up convention!
   camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.2, 4000);
   camera.up.set(0, 0, 1);
   camera.position.set(220, -40, 140);
@@ -81,7 +81,6 @@ function initThree() {
   controls.dampingFactor = 0.08;
   controls.target.set(135, 135, 25);
 
-  // Studio 3-point lighting
   scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.9));
   const dir1 = new THREE.DirectionalLight(0xffffff, 1.05);
   dir1.position.set(300, -180, 380);
@@ -104,6 +103,7 @@ function initThree() {
     renderer.setSize(container.clientWidth, container.clientHeight);
   });
 
+  const projVec = new THREE.Vector3();
   function animate() {
     requestAnimationFrame(animate);
     if (camAnim) {
@@ -115,6 +115,28 @@ function initThree() {
     }
     controls.update();
     renderer.render(scene, camera);
+
+    // Sync 3D projected floating labels
+    if (activeLabels.length) {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      for (const item of activeLabels) {
+        if (!labelsVisible) {
+          item.el.style.display = 'none';
+          continue;
+        }
+        projVec.copy(item.pos).project(camera);
+        if (projVec.z > 1 || projVec.z < -1) {
+          item.el.style.display = 'none';
+          continue;
+        }
+        const sx = (projVec.x * 0.5 + 0.5) * w;
+        const sy = (-projVec.y * 0.5 + 0.5) * h;
+        item.el.style.display = 'block';
+        item.el.style.left = `${sx.toFixed(1)}px`;
+        item.el.style.top = `${sy.toFixed(1)}px`;
+      }
+    }
   }
   animate();
 }
@@ -133,29 +155,20 @@ function drawBuildPlate(bx, by) {
   plate.position.set(bx / 2, by / 2, -0.05);
   bedGroup.add(plate);
 
-  // Z-up grid lines on XY plane
   const step = 10;
   const linePts = [];
-  for (let x = 0; x <= bx; x += step) {
-    linePts.push(x, 0, 0, x, by, 0);
-  }
-  for (let y = 0; y <= by; y += step) {
-    linePts.push(0, y, 0, bx, y, 0);
-  }
+  for (let x = 0; x <= bx; x += step) linePts.push(x, 0, 0, x, by, 0);
+  for (let y = 0; y <= by; y += step) linePts.push(0, y, 0, bx, y, 0);
   const gGeom = new THREE.BufferGeometry();
   gGeom.setAttribute('position', new THREE.Float32BufferAttribute(linePts, 3));
-  const gMat = new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.85 });
-  bedGroup.add(new THREE.LineSegments(gGeom, gMat));
+  bedGroup.add(new THREE.LineSegments(gGeom, new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.85 })));
 
-  // Outer border
   const borderPts = [0, 0, 0.02, bx, 0, 0.02, bx, by, 0.02, 0, by, 0.02, 0, 0, 0.02];
   const bGeom = new THREE.BufferGeometry();
   bGeom.setAttribute('position', new THREE.Float32BufferAttribute(borderPts, 3));
   bedGroup.add(new THREE.Line(bGeom, new THREE.LineBasicMaterial({ color: 0x3b82f6, opacity: 0.65, transparent: true })));
 
-  // Axes helper at bed corner (0,0,0)
-  const axes = new THREE.AxesHelper(32);
-  bedGroup.add(axes);
+  bedGroup.add(new THREE.AxesHelper(32));
 }
 
 function flyCameraTo(eyeArr, targetArr) {
@@ -178,6 +191,21 @@ function resetCameraToModel() {
   const diag = Math.hypot(bmax[0] - bmin[0], bmax[1] - bmin[1], bmax[2] - bmin[2]);
   const d = Math.max(diag * 1.45, 55);
   flyCameraTo([cx + d * 0.75, cy - d * 0.85, cz + d * 0.6], [cx, cy, cz]);
+}
+
+function setClipZ(zVal) {
+  const slider = document.getElementById('clip-slider');
+  const max = parseFloat(slider.max);
+  if (zVal === null || zVal >= max - 0.1) {
+    slider.value = max;
+    clipPlane.constant = max + 100.0;
+    document.getElementById('clip-val').textContent = '全高';
+  } else {
+    const clamped = Math.max(0, Math.min(max, zVal));
+    slider.value = clamped.toFixed(1);
+    clipPlane.constant = clamped;
+    document.getElementById('clip-val').textContent = `Z ≤ ${clamped.toFixed(1)}mm`;
+  }
 }
 
 // ---------- Model & Overlay Rendering ----------
@@ -210,15 +238,51 @@ async function loadModelMesh(report) {
   modelMesh = new THREE.Mesh(geom, mat);
   scene.add(modelMesh);
 
-  // Setup Z clipping slider
   const maxZ = Math.max(report.model.bbox_max[2], 1.0);
   const slider = document.getElementById('clip-slider');
   slider.max = (maxZ + 1.0).toFixed(1);
-  slider.value = slider.max;
-  clipPlane.constant = maxZ + 100.0;
-  document.getElementById('clip-val').textContent = '全高';
+  setClipZ(null);
 
   resetCameraToModel();
+}
+
+function clearLabels() {
+  const layer = document.getElementById('labels-layer');
+  layer.innerHTML = '';
+  activeLabels = [];
+}
+
+function addFloatingLabel(posArr, text, colorHex) {
+  const layer = document.getElementById('labels-layer');
+  const el = document.createElement('div');
+  el.className = 'float-label';
+  el.style.borderColor = colorHex;
+  el.textContent = text;
+  layer.appendChild(el);
+  activeLabels.push({ pos: new THREE.Vector3(posArr[0], posArr[1], posArr[2]), el });
+}
+
+function shortFeatureTag(feat) {
+  const m = feat.metrics || {};
+  switch (feat.type) {
+    case 'F01_OVERHANG': return `悬垂 ${m.max_overhang_deg ?? ''}°`;
+    case 'F02_FLOATING_ISLAND': return `孤岛 Z=${m.lowest_z_mm ?? ''}mm`;
+    case 'F03_BRIDGE_SPAN': return `桥接 ${m.max_bridge_span_mm ?? ''}mm`;
+    case 'F04_THIN_WALL_LOSS':
+      return m.min_thickness_mm !== undefined
+        ? `薄壁 ${m.min_thickness_mm}mm${m.sliced_away_clusters ? ' (丢失)' : ''}`
+        : `切片丢失微特征 (${m.sliced_away_clusters ?? 1}处)`;
+    case 'F05_NARROW_GAP': return `窄缝 ${m.min_gap_mm ?? ''}mm`;
+    case 'F06_BED_WARP_RISK': return `翘曲 ${m.aspect_ratio ?? ''}:1 (${m.sharp_corner_count ?? 0}尖角)`;
+    case 'F07_TALL_SLENDER': return `瘦高 ${m.slender_ratio ?? ''}:1`;
+    case 'F08_SHALLOW_DOME': return `浅斜面 ${m.shallow_area_mm2 ?? ''}mm²`;
+    case 'F09_MICRO_RELIEF': return `浅浮雕/文字区`;
+    case 'F11_SECTION_JUMP': return `截面突变 Z=${m.primary_z_mm ?? ''}mm`;
+    case 'F12_SMALL_LAYER_TIME': return `小层时间 ${m.min_layer_time_s ?? ''}s`;
+    case 'F13_STRINGING_TRAVEL': return `跨岛空移 ${m.cross_island_travel_count ?? ''}次`;
+    case 'F14_SMOOTH_SEAM_VASE': return m.vase_mode_compatible ? '光滑曲面 / 可花瓶化' : '光滑曲面接缝';
+    default: return feat.label;
+  }
 }
 
 function clearOverlays() {
@@ -228,6 +292,7 @@ function clearOverlays() {
     if (obj.geometry) obj.geometry.dispose();
     if (obj.material) obj.material.dispose();
   }
+  clearLabels();
   if (modelMesh && modelBaseColors) {
     const attr = modelMesh.geometry.getAttribute('color');
     attr.array.set(modelBaseColors);
@@ -245,23 +310,24 @@ function addBBoxOverlay(bbox, colorHex, fillOpacity = 0.08) {
   const cz = (bmin[2] + bmax[2]) / 2;
 
   const boxGeom = new THREE.BoxGeometry(sx, sy, sz);
-  const edges = new THREE.EdgesGeometry(boxGeom);
   const line = new THREE.LineSegments(
-    edges,
-    new THREE.LineBasicMaterial({ color: colorHex, linewidth: 2 })
+    new THREE.EdgesGeometry(boxGeom),
+    new THREE.LineBasicMaterial({ color: colorHex })
   );
   line.position.set(cx, cy, cz);
   overlayGroup.add(line);
 
   if (fillOpacity > 0) {
-    const fillMat = new THREE.MeshBasicMaterial({
-      color: colorHex,
-      transparent: true,
-      opacity: fillOpacity,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const fill = new THREE.Mesh(boxGeom, fillMat);
+    const fill = new THREE.Mesh(
+      boxGeom,
+      new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: fillOpacity,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
     fill.position.set(cx, cy, cz);
     overlayGroup.add(fill);
   } else {
@@ -281,12 +347,7 @@ function addZBandOverlay(zRange, modelBBox, colorHex) {
   const slabGeom = new THREE.BoxGeometry(sx, sy, sz);
   const slab = new THREE.Mesh(
     slabGeom,
-    new THREE.MeshBasicMaterial({
-      color: colorHex,
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false,
-    })
+    new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.28, depthWrite: false })
   );
   slab.position.set(cx, cy, cz);
   overlayGroup.add(slab);
@@ -300,9 +361,8 @@ function addZBandOverlay(zRange, modelBBox, colorHex) {
 }
 
 function addPinOverlay(pt, colorHex, radius = 1.1) {
-  const sGeom = new THREE.SphereGeometry(radius, 14, 14);
   const sphere = new THREE.Mesh(
-    sGeom,
+    new THREE.SphereGeometry(radius, 14, 14),
     new THREE.MeshBasicMaterial({ color: colorHex })
   );
   sphere.position.set(pt[0], pt[1], pt[2]);
@@ -320,11 +380,10 @@ function addPolylinesOverlay(polylines, colorHex) {
   if (!segPts.length) return;
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.Float32BufferAttribute(segPts, 3));
-  const lines = new THREE.LineSegments(
+  overlayGroup.add(new THREE.LineSegments(
     geom,
     new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92 })
-  );
-  overlayGroup.add(lines);
+  ));
 }
 
 function highlightFeatureFaces(features) {
@@ -333,7 +392,6 @@ function highlightFeatureFaces(features) {
   const arr = attr.array;
   const triCount = arr.length / 9;
 
-  // Slightly dim background model so highlighted feature triangles pop
   const anyFaces = features.some(f => f.render.face_indices && f.render.face_indices.length > 0);
   if (anyFaces) {
     for (let i = 0; i < arr.length; i += 3) {
@@ -366,8 +424,9 @@ function renderFeatureOverlays(featuresToShow) {
   if (!currentReport || !featuresToShow.length) return;
 
   highlightFeatureFaces(featuresToShow);
-
   const modelBBox = [currentReport.model.bbox_min, currentReport.model.bbox_max];
+  const singleMode = featuresToShow.length === 1;
+  let labelBudget = singleMode ? 4 : 5;
 
   for (const feat of featuresToShow) {
     const r = feat.render;
@@ -391,11 +450,75 @@ function renderFeatureOverlays(featuresToShow) {
     if (r.polylines && r.polylines.length) {
       addPolylinesOverlay(r.polylines, color);
     }
+
+    // Add 3D floating label(s)
+    if (labelBudget > 0) {
+      const anchor = r.pin_points?.[0]
+        ? r.pin_points[0]
+        : (r.bbox ? [(r.bbox[0][0] + r.bbox[1][0]) / 2, (r.bbox[0][1] + r.bbox[1][1]) / 2, r.bbox[1][2]] : null);
+      if (anchor) {
+        addFloatingLabel(anchor, shortFeatureTag(feat), color);
+        labelBudget--;
+      }
+      if (singleMode && r.pin_points && r.pin_points.length > 1 && r.pin_points.length <= 6) {
+        for (let i = 1; i < Math.min(r.pin_points.length, 4); i++) {
+          const pt = r.pin_points[i];
+          addFloatingLabel(pt, `#${i + 1} (Z=${pt[2].toFixed(1)}mm)`, color);
+        }
+      }
+    }
   }
+}
+
+// ---------- Interactive Layer-Time & Extrusion Sparkline ----------
+function renderLayerChart(report) {
+  const box = document.getElementById('layer-chart-box');
+  const svg = document.getElementById('layer-chart-svg');
+  const pts = report.layer_profile || [];
+  if (pts.length < 3) {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+
+  const W = 330, H = 68, padX = 6, padY = 6;
+  const maxZ = Math.max(pts[pts.length - 1].z, 1);
+  const maxT = Math.max(...pts.map(p => p.time_s), 1);
+  const maxE = Math.max(...pts.map(p => p.extruded_e), 1);
+
+  const toX = z => padX + (z / maxZ) * (W - padX * 2);
+  const toYT = t => H - padY - (t / maxT) * (H - padY * 2);
+  const toYE = e => H - padY - (e / maxE) * (H - padY * 2);
+
+  const tPath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(p.z).toFixed(1)},${toYT(p.time_s).toFixed(1)}`).join(' ');
+  const ePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(p.z).toFixed(1)},${toYE(p.extruded_e).toFixed(1)}`).join(' ');
+
+  // Jump markers from F11
+  const f11 = report.features.find(f => f.type === 'F11_SECTION_JUMP');
+  const jumpLines = (f11?.metrics?.all_jump_z_mm || [])
+    .map(z => `<line x1="${toX(z).toFixed(1)}" y1="2" x2="${toX(z).toFixed(1)}" y2="${H - 2}" stroke="#a855f7" stroke-width="1" stroke-dasharray="2,2" opacity="0.8"/>`)
+    .join('');
+
+  svg.innerHTML = `
+    ${jumpLines}
+    <path d="${ePath}" fill="none" stroke="#c084fc" stroke-width="1.3" opacity="0.75"/>
+    <path d="${tPath}" fill="none" stroke="#60a5fa" stroke-width="1.6"/>
+    <text x="${padX + 2}" y="13" fill="#94a3b8" font-size="9">Z=0</text>
+    <text x="${W - padX - 42}" y="13" fill="#94a3b8" font-size="9">Z=${maxZ.toFixed(0)}mm</text>
+  `;
+
+  svg.onclick = (ev) => {
+    const rect = svg.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+    setClipZ(ratio * maxZ);
+  };
 }
 
 // ---------- UI Rendering ----------
 function renderReportUI(report, preserveSelection = false) {
+  const listEl = document.getElementById('feature-list');
+  const prevScroll = listEl.scrollTop;
+
   currentReport = report;
   document.getElementById('btn-export').disabled = false;
   document.getElementById('btn-add-missed').disabled = false;
@@ -404,33 +527,31 @@ function renderReportUI(report, preserveSelection = false) {
   document.getElementById('model-meta-pill').textContent =
     `${report.model.filename} · ${d[0].toFixed(1)}×${d[1].toFixed(1)}×${d[2].toFixed(1)} mm · ${report.model.triangle_count.toLocaleString()} 面`;
 
-  // Channel status pill
   const sc = report.slicer_context;
   const pill = document.getElementById('channel-status-pill');
   pill.classList.remove('hidden', 'running', 'done', 'failed');
   const fastMs = sc.elapsed_ms.fast_mesh ?? '-';
   if (sc.status === 'pending' || sc.status === 'running') {
     pill.classList.add('running');
-    pill.textContent = `⚡ Mesh ${fastMs}ms 完成 · 切片通道 (${sc.engine}) 运行中...`;
+    pill.textContent = `⚡ Mesh ${fastMs}ms · 切片 (${sc.engine}) 运行中...`;
   } else if (sc.status === 'completed') {
     pill.classList.add('done');
     const deepMs = sc.elapsed_ms.deep_total ?? sc.elapsed_ms.deep_slice ?? 0;
     pill.textContent = `● 双通道完成 · Mesh ${fastMs}ms + ${sc.engine} ${(deepMs / 1000).toFixed(1)}s (${sc.layer_count}层)`;
   } else if (sc.status === 'failed') {
     pill.classList.add('failed');
-    pill.textContent = `⚠ 切片通道失败（已展示 Mesh 特征）: ${(sc.error || '').slice(0, 50)}`;
+    pill.textContent = `⚠ 切片失败（已展示 Mesh）: ${(sc.error || '').slice(0, 45)}`;
   } else {
     pill.classList.add('done');
-    pill.textContent = `⚡ 仅 Mesh 通道完成 (${fastMs}ms)`;
+    pill.textContent = `⚡ 仅 Mesh 通道 (${fastMs}ms)`;
   }
 
-  // Stats
+  renderLayerChart(report);
+
   const p0 = report.features.filter(f => f.severity === 'P0').length;
   document.getElementById('feature-stats').textContent =
     `共命中 ${report.features.length} 项特征（P0 高危 ${p0} 项）· 点击单选高亮`;
 
-  // Render feature cards
-  const listEl = document.getElementById('feature-list');
   if (!report.features.length) {
     listEl.innerHTML = `<div class="empty-state">未命中明显高风险工艺特征（常规安全模型）。</div>`;
     clearOverlays();
@@ -441,6 +562,7 @@ function renderReportUI(report, preserveSelection = false) {
   for (const feat of report.features) {
     const card = document.createElement('div');
     card.className = 'feat-card' + (selectedFeatureId === feat.id ? ' active' : '');
+    card.dataset.featId = feat.id;
     const srcLabel = feat.source === 'fast_mesh' ? 'Mesh几何' : (feat.source === 'deep_slice' ? '切片路径' : 'Mesh+切片融合');
     const rev = feat.process_review?.status || 'pending';
 
@@ -467,13 +589,17 @@ function renderReportUI(report, preserveSelection = false) {
     card.querySelectorAll('.rev-btn').forEach(btn => {
       btn.addEventListener('click', async (ev) => {
         ev.stopPropagation();
-        await submitReview(feat.id, btn.dataset.action);
+        await submitReviewInPlace(feat.id, btn.dataset.action, card);
       });
     });
     listEl.appendChild(card);
   }
 
-  // Render missed notes
+  // Restore scroll position so review clicks never jump!
+  if (preserveSelection) {
+    listEl.scrollTop = prevScroll;
+  }
+
   const missedSec = document.getElementById('missed-section');
   const missedList = document.getElementById('missed-list');
   if (report.missed_notes && report.missed_notes.length) {
@@ -485,7 +611,6 @@ function renderReportUI(report, preserveSelection = false) {
     missedSec.classList.add('hidden');
   }
 
-  // Restore or pick initial selection
   if (showAllMode) {
     renderFeatureOverlays(report.features);
   } else if (preserveSelection && selectedFeatureId) {
@@ -527,8 +652,8 @@ function selectSingleFeature(featureId) {
   const feat = currentReport.features.find(f => f.id === featureId);
   if (!feat) return;
 
-  document.querySelectorAll('.feat-card').forEach((card, idx) => {
-    card.classList.toggle('active', currentReport.features[idx]?.id === featureId);
+  document.querySelectorAll('.feat-card').forEach((card) => {
+    card.classList.toggle('active', card.dataset.featId === featureId);
   });
 
   renderFeatureOverlays([feat]);
@@ -616,7 +741,7 @@ async function inspectSample(name) {
   await openJob(report.job_id, true);
 }
 
-async function submitReview(featureId, status) {
+async function submitReviewInPlace(featureId, status, cardEl) {
   if (!currentReport) return;
   const res = await fetch(`/api/jobs/${currentReport.job_id}/features/${featureId}/review`, {
     method: 'POST',
@@ -624,9 +749,42 @@ async function submitReview(featureId, status) {
     body: JSON.stringify({ status, comment: '' }),
   });
   if (res.ok) {
-    const updated = await res.json();
-    renderReportUI(updated, true);
+    currentReport = await res.json();
+    // Update clicked card button classes in place with zero scroll jump!
+    cardEl.querySelectorAll('.rev-btn').forEach(b => {
+      b.classList.remove('ok', 'bad');
+      if (b.dataset.action === status) {
+        b.classList.add(status === 'confirmed' ? 'ok' : 'bad');
+      }
+    });
   }
+}
+
+async function openStatsModal() {
+  const res = await fetch('/api/reviews/summary');
+  if (!res.ok) return;
+  const s = await res.json();
+
+  document.getElementById('stats-kpi-grid').innerHTML = `
+    <div class="stats-kpi"><div class="stats-kpi-val">${s.job_count}</div><div class="stats-kpi-lbl">已检模型数</div></div>
+    <div class="stats-kpi"><div class="stats-kpi-val" style="color:#6ee7b7">${s.precision_pct !== null ? s.precision_pct + '%' : '-'}</div><div class="stats-kpi-lbl">标定精确率</div></div>
+    <div class="stats-kpi"><div class="stats-kpi-val">${s.confirmed} / ${s.false_positive}</div><div class="stats-kpi-lbl">框对 / 误报</div></div>
+    <div class="stats-kpi"><div class="stats-kpi-val" style="color:#fcd34d">${s.missed_total}</div><div class="stats-kpi-lbl">登记漏框</div></div>
+  `;
+
+  const rows = Object.entries(s.by_type || {})
+    .sort((a, b) => b[1].total - a[1].total)
+    .map(([ft, d]) => {
+      const rev = d.confirmed + d.false_positive;
+      const prec = rev > 0 ? `${Math.round((d.confirmed / rev) * 100)}%` : '-';
+      return `<tr><td><strong>${d.label}</strong></td><td>${d.total}</td><td style="color:#6ee7b7">${d.confirmed}</td><td style="color:#fca5a5">${d.false_positive}</td><td>${prec}</td></tr>`;
+    }).join('');
+
+  document.getElementById('stats-table-wrap').innerHTML = rows
+    ? `<table class="stats-table"><thead><tr><th>特征类别</th><th>检出</th><th>框对</th><th>误报</th><th>精确率</th></tr></thead><tbody>${rows}</tbody></table>`
+    : `<div class="muted-hint" style="padding:16px;text-align:center;">暂无已标定数据</div>`;
+
+  document.getElementById('stats-modal').classList.remove('hidden');
 }
 
 async function refreshHealth() {
@@ -636,9 +794,9 @@ async function refreshHealth() {
   const badge = document.getElementById('slicer-badge');
   if (h.slicer.available) {
     badge.classList.add('ok');
-    badge.textContent = `切片引擎就绪: ${h.slicer.name}`;
+    badge.textContent = `切片就绪: ${h.slicer.name}`;
   } else {
-    badge.textContent = '未检测到本地切片引擎（仅 Mesh 模式）';
+    badge.textContent = '仅 Mesh 模式（未检测到本地切片器）';
   }
 }
 
@@ -697,7 +855,6 @@ function bindEvents() {
     e.target.value = '';
   });
 
-  // Drag & drop on viewport
   const vp = document.querySelector('.viewport-pane');
   const overlay = document.getElementById('drop-overlay');
   vp.addEventListener('dragover', (e) => {
@@ -745,16 +902,13 @@ function bindEvents() {
     if (modelMesh) modelMesh.material.wireframe = wireframeMode;
   });
 
+  document.getElementById('btn-toggle-labels').addEventListener('click', (e) => {
+    labelsVisible = !labelsVisible;
+    e.target.classList.toggle('active', labelsVisible);
+  });
+
   document.getElementById('clip-slider').addEventListener('input', (e) => {
-    const val = parseFloat(e.target.value);
-    const max = parseFloat(e.target.max);
-    if (val >= max - 0.1) {
-      clipPlane.constant = max + 100.0;
-      document.getElementById('clip-val').textContent = '全高';
-    } else {
-      clipPlane.constant = val;
-      document.getElementById('clip-val').textContent = `Z ≤ ${val.toFixed(1)}mm`;
-    }
+    setClipZ(parseFloat(e.target.value));
   });
 
   document.getElementById('btn-export').addEventListener('click', async () => {
@@ -777,6 +931,24 @@ function bindEvents() {
   });
 
   document.getElementById('btn-refresh-jobs').addEventListener('click', refreshJobsList);
+
+  // Review stats modal
+  const statsModal = document.getElementById('stats-modal');
+  document.getElementById('btn-review-stats').addEventListener('click', openStatsModal);
+  document.getElementById('btn-close-stats').addEventListener('click', () => statsModal.classList.add('hidden'));
+  document.getElementById('btn-export-csv').addEventListener('click', async () => {
+    const res = await fetch('/api/reviews/export.csv');
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'mfi_process_reviews.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
 
   // Missed feature modal
   const modal = document.getElementById('missed-modal');

@@ -109,3 +109,27 @@ def test_fastapi_endpoints_and_review_loop():
 
     r_three = client.get("/vendor/three.module.min.js")
     assert r_three.status_code == 200
+
+    # Verify review summary & CSV export endpoints
+    r_sum = client.get("/api/reviews/summary")
+    assert r_sum.status_code == 200
+    summary = r_sum.json()
+    assert summary["confirmed"] >= 1
+    assert summary["missed_total"] >= 1
+
+    r_csv = client.get("/api/reviews/export.csv")
+    assert r_csv.status_code == 200
+    assert "feature_type" in r_csv.text
+
+
+def test_multicolor_3mf_and_layer_profile():
+    model = SAMPLES_DIR / "multicolor_tiles.3mf"
+    assert model.exists()
+    report = inspect_model_sync(model, material="PLA", run_deep=True)
+    assert report.model.is_multicolor_3mf is True
+    assert report.model.submesh_count >= 4
+    if discover_slicer().binary:
+        assert report.slicer_context.status == "completed"
+        assert len(report.layer_profile) >= 10
+        feat_types = {f.type for f in report.features}
+        assert "F13_STRINGING_TRAVEL" in feat_types

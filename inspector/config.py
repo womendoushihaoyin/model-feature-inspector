@@ -142,6 +142,37 @@ def discover_slicer() -> SlicerDiscovery:
                 vendor_dir=(res / "Snapmaker") if (res / "Snapmaker").exists() else None,
             )
 
+    if platform.system() == "Windows":
+        prog_files = [
+            Path(os.environ.get("ProgramFiles", r"C:\Program Files")),
+            Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")),
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Programs",
+            Path(os.environ.get("LOCALAPPDATA", "")),
+        ]
+        win_candidates = [
+            ("Snapmaker Orca", "Snapmaker Orca", ("snapmaker-orca.exe", "Snapmaker_Orca.exe", "Snapmaker Orca.exe"), "Snapmaker"),
+            ("OrcaSlicer", "OrcaSlicer", ("orca-slicer.exe", "OrcaSlicer.exe"), "BBL"),
+            ("BambuStudio", "Bambu Studio", ("bambu-studio.exe", "BambuStudio.exe"), "BBL"),
+        ]
+        for base in prog_files:
+            if not str(base) or not base.exists():
+                continue
+            for name, folder, exes, vendor in win_candidates:
+                app_dir = base / folder
+                if not app_dir.exists():
+                    continue
+                for exe_name in exes:
+                    binary = app_dir / exe_name
+                    if binary.exists():
+                        prof_root = app_dir / "resources" / "profiles"
+                        vendor_dir = prof_root / vendor if prof_root.exists() else None
+                        return SlicerDiscovery(
+                            name=name,
+                            binary=binary,
+                            profiles_root=prof_root if prof_root.exists() else None,
+                            vendor_dir=vendor_dir if (vendor_dir and vendor_dir.exists()) else None,
+                        )
+
     candidates = [
         (
             "Snapmaker Orca",

@@ -18,26 +18,27 @@
     <!-- Top Header -->
     <header class="header">
       <div class="header-left">
-        <span class="logo-badge">MFI v0.1</span>
-        <span class="app-title">3D 模型工艺特征体检 &amp; 标框工具</span>
+        <span class="logo-badge">MFI v0.2</span>
+        <span class="app-title">3D 模型工艺特征体检</span>
         <span id="slicer-badge" class="status-pill">正在检测切片引擎...</span>
       </div>
 
       <div class="header-actions">
         <select id="material-select" class="ctrl-select" title="基准耗材配置">
-          <option value="PLA">基准配置: PLA (0.4 / 0.20mm)</option>
-          <option value="TPU">基准配置: TPU (0.4 / 0.20mm)</option>
+          <option value="PLA">PLA · 0.4 / 0.20mm</option>
+          <option value="TPU">TPU · 0.4 / 0.20mm</option>
         </select>
         <label class="ctrl-check" title="开启后台调用本机切片器 CLI 补全层时间/桥接/空移/薄壁丢失">
           <input type="checkbox" id="deep-toggle" checked />
-          <span>启用切片通道</span>
+          <span>切片通道</span>
         </label>
         <label class="btn btn-primary" for="file-input">
-          <span>+ 上传模型 (.stl/.3mf)</span>
+          <span>+ 上传模型</span>
           <input id="file-input" type="file" accept=".stl,.3mf,.obj,.ply" hidden />
         </label>
-        <button id="btn-export" class="btn btn-ghost" disabled>导出 features.json</button>
-        <button id="btn-open-browser" class="btn btn-ghost" title="在系统默认浏览器中打开">🌐 浏览器打开</button>
+        <button id="btn-review-stats" class="btn btn-ghost" title="查看工艺标定真值统计与导出 CSV">📊 标定统计</button>
+        <button id="btn-export" class="btn btn-ghost" disabled title="导出当前模型的 features.json">导出 JSON</button>
+        <button id="btn-open-browser" class="btn btn-ghost btn-icon-only" title="在系统默认浏览器中打开">🌐</button>
       </div>
     </header>
 
@@ -74,24 +75,26 @@
         </div>
 
         <div id="three-container" class="three-container"></div>
+        <div id="labels-layer" class="labels-layer"></div>
 
         <!-- Bottom 3D Controls -->
         <div class="hud-bottom">
           <div class="hud-group">
             <button id="btn-reset-cam" class="hud-btn">重置视角</button>
-            <button id="btn-show-all" class="hud-btn">显示全部框</button>
-            <button id="btn-clear-hl" class="hud-btn">仅看白模</button>
+            <button id="btn-show-all" class="hud-btn">全部框</button>
+            <button id="btn-clear-hl" class="hud-btn">白模</button>
             <button id="btn-wireframe" class="hud-btn">线框</button>
+            <button id="btn-toggle-labels" class="hud-btn active" title="开关 3D 悬浮文字标签">标注</button>
           </div>
           <div class="hud-group clip-group">
-            <label for="clip-slider">Z 剖面切层:</label>
+            <label for="clip-slider">Z 剖面:</label>
             <input id="clip-slider" type="range" min="0" max="100" value="100" step="0.5" />
             <span id="clip-val" class="clip-val">全高</span>
           </div>
         </div>
       </main>
 
-      <!-- Right Sidebar: Feature Checklist & Process Review -->
+      <!-- Right Sidebar: Feature Checklist, Layer Curve & Process Review -->
       <aside class="right-panel">
         <div class="panel-header">
           <div>
@@ -101,7 +104,19 @@
           <button id="btn-add-missed" class="btn btn-sm btn-ghost" disabled>+ 登记漏框</button>
         </div>
 
-        <!-- Detail box for currently selected feature -->
+        <!-- Interactive Layer-Time & Extrusion Sparkline -->
+        <div id="layer-chart-box" class="layer-chart-box hidden">
+          <div class="chart-header">
+            <span>逐层层时间 / 挤出曲线（点击联动 Z 剖面）</span>
+            <span class="chart-legend">
+              <span style="color:#60a5fa">● 层时间</span>
+              <span style="color:#c084fc">● 挤出量</span>
+            </span>
+          </div>
+          <svg id="layer-chart-svg" viewBox="0 0 330 68" preserveAspectRatio="none"></svg>
+        </div>
+
+        <!-- Detail box pinned above scrollable list -->
         <div id="selected-detail" class="selected-detail hidden"></div>
 
         <!-- Feature cards -->
@@ -153,6 +168,19 @@
       <div class="modal-actions">
         <button id="btn-cancel-missed" class="btn btn-ghost">取消</button>
         <button id="btn-submit-missed" class="btn btn-primary">提交登记</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Process Review Ground-Truth Summary -->
+  <div id="stats-modal" class="modal hidden">
+    <div class="modal-card" style="width:580px;">
+      <h3>📊 工艺标定真值统计（AI 特征识别评测基准）</h3>
+      <div id="stats-kpi-grid" class="stats-kpi-grid"></div>
+      <div id="stats-table-wrap" class="stats-table-wrap"></div>
+      <div class="modal-actions">
+        <button id="btn-export-csv" class="btn btn-ghost">⬇ 导出 CSV 标定表</button>
+        <button id="btn-close-stats" class="btn btn-primary">关闭</button>
       </div>
     </div>
   </div>

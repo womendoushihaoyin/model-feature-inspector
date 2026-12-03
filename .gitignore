@@ -21,6 +21,7 @@ build/
 dist/
 packaging/AppIcon.iconset/
 packaging/AppIcon.icns
+packaging/AppIcon.ico
 
 # OS & Editors
 .DS_Store

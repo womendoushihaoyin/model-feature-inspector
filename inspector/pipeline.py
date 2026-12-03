@@ -17,6 +17,7 @@ from .schema import (
     FEATURE_CATALOG,
     FeatureItem,
     InspectionReport,
+    LayerPoint,
     MissedFeatureNote,
     RenderSpec,
     SlicerContext,
@@ -238,6 +239,7 @@ def run_deep_stage(
             f.process_review = old_reviews[f.id]
 
     latest.features = merged_features
+    latest.layer_profile = [LayerPoint(**pt) for pt in gcode_out.layer_profile]
     latest.slicer_context.status = "completed"
     latest.slicer_context.layer_count = gcode_out.layer_count
     latest.slicer_context.estimated_print_time_s = gcode_out.estimated_print_time_s

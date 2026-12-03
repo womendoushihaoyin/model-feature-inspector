@@ -12,6 +12,10 @@ datas = [
     (str(ROOT / "samples" / "benchmark_combo.stl"), "samples"),
     (str(ROOT / "samples" / "slender_tower_16to1.stl"), "samples"),
 ]
+for extra in ("multicolor_tiles.3mf",):
+    p = ROOT / "samples" / extra
+    if p.exists():
+        datas.append((str(p), "samples"))
 binaries = []
 hiddenimports = [
     "uvicorn.logging",

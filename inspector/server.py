@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import shutil
 import uuid
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
-from typing import List
+from typing import Dict, List
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import AppConfig, JOBS_DIR, SAMPLES_DIR, WEB_DIR, discover_slicer
@@ -186,6 +188,100 @@ def api_add_missed(job_id: str, body: MissedNoteRequest):
     if not updated:
         raise HTTPException(status_code=404, detail="Job not found")
     return updated.model_dump()
+
+
+@app.get("/api/reviews/summary")
+def api_review_summary():
+    """Aggregate process-engineer ground-truth reviews across all inspected jobs."""
+    reports = list_jobs(limit=500)
+    total_features = 0
+    confirmed = 0
+    false_positive = 0
+    pending = 0
+    missed_total = 0
+    by_type: Dict[str, Dict[str, int]] = {}
+
+    for r in reports:
+        missed_total += len(r.missed_notes)
+        for f in r.features:
+            total_features += 1
+            st = f.process_review.status
+            if st == "confirmed":
+                confirmed += 1
+            elif st == "false_positive":
+                false_positive += 1
+            else:
+                pending += 1
+
+            bucket = by_type.setdefault(
+                f.type,
+                {"label": f.label, "total": 0, "confirmed": 0, "false_positive": 0, "pending": 0},  # type: ignore[dict-item]
+            )
+            bucket["total"] += 1
+            if st in ("confirmed", "false_positive", "pending"):
+                bucket[st] += 1
+
+    reviewed = confirmed + false_positive
+    precision = round((confirmed / reviewed) * 100.0, 1) if reviewed > 0 else None
+    return {
+        "job_count": len(reports),
+        "total_features": total_features,
+        "reviewed_count": reviewed,
+        "confirmed": confirmed,
+        "false_positive": false_positive,
+        "pending": pending,
+        "missed_total": missed_total,
+        "precision_pct": precision,
+        "by_type": by_type,
+    }
+
+
+@app.get("/api/reviews/export.csv")
+def api_export_reviews_csv():
+    """Export all feature detections & process reviews as a UTF-8 CSV table."""
+    reports = list_jobs(limit=500)
+    buf = io.StringIO()
+    buf.write("\ufeff")  # UTF-8 BOM for Excel/WPS compatibility
+    writer = csv.writer(buf)
+    writer.writerow([
+        "job_id", "filename", "created_at", "feature_type", "feature_label",
+        "severity", "source", "scoring_items", "summary", "review_status", "review_comment",
+    ])
+    for r in reports:
+        for f in r.features:
+            writer.writerow([
+                r.job_id,
+                r.model.filename,
+                r.created_at,
+                f.type,
+                f.label,
+                f.severity,
+                f.source,
+                "; ".join(f.mapped_scoring_items),
+                f.summary,
+                f.process_review.status,
+                f.process_review.comment,
+            ])
+        for m in r.missed_notes:
+            writer.writerow([
+                r.job_id,
+                r.model.filename,
+                m.created_at,
+                "MISSED_BY_SYSTEM",
+                "漏框登记",
+                "P0",
+                "manual",
+                m.scoring_item,
+                m.note,
+                "missed",
+                m.note,
+            ])
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": "attachment; filename=mfi_process_reviews.csv"},
+    )
 
 
 # Serve vendored Three.js and frontend assets

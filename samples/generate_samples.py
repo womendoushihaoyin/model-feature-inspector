@@ -85,8 +85,47 @@ def build_slender_tower(out_path: Path) -> Path:
     return out_path
 
 
+def build_multicolor_tiles(out_path: Path) -> Path:
+    """Create a multi-part .3mf (4 tiles with recessed top micro-detail + multi-extruder metadata)
+    to test .3mf loading, F13 multi-island travel + multicolor detection, and F06 sharp corners."""
+    import zipfile
+
+    scene = trimesh.Scene()
+    offsets = [(-18.0, -14.0), (18.0, -14.0), (-18.0, 14.0), (18.0, 14.0)]
+    for idx, (ox, oy) in enumerate(offsets):
+        tile = trimesh.creation.box(extents=[22.0, 16.0, 10.0])
+        tile.apply_translation([ox, oy, 5.0])
+        scene.add_geometry(tile, node_name=f"tile_{idx+1}")
+        # Small raised emblem on top of each tile
+        emblem = trimesh.creation.cylinder(radius=2.5, height=1.2, sections=16)
+        emblem.apply_translation([ox, oy, 10.6])
+        scene.add_geometry(emblem, node_name=f"emblem_{idx+1}")
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    scene.export(str(out_path), file_type="3mf")
+
+    # Inject Bambu/Orca-style multi-extruder model_settings.config metadata into the 3MF archive
+    model_settings = """<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <object id="1">
+    <metadata key="name" value="tile_1"/>
+    <metadata key="extruder" value="1"/>
+  </object>
+  <object id="2">
+    <metadata key="name" value="emblem_1"/>
+    <metadata key="extruder" value="2"/>
+  </object>
+</config>
+"""
+    with zipfile.ZipFile(out_path, "a", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("Metadata/model_settings.config", model_settings)
+
+    return out_path
+
+
 if __name__ == "__main__":
     root = Path(__file__).resolve().parent
     p1 = build_benchmark_combo(root / "benchmark_combo.stl")
     p2 = build_slender_tower(root / "slender_tower_16to1.stl")
-    print("Generated:", p1, p2)
+    p3 = build_multicolor_tiles(root / "multicolor_tiles.3mf")
+    print("Generated:", p1, p2, p3)

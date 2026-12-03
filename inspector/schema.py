@@ -189,6 +189,13 @@ class MissedFeatureNote(BaseModel):
     created_at: str
 
 
+class LayerPoint(BaseModel):
+    z: float
+    time_s: float
+    extruded_e: float
+    travels: int = 0
+
+
 class InspectionReport(BaseModel):
     schema_version: str = "1.0"
     job_id: str
@@ -196,6 +203,7 @@ class InspectionReport(BaseModel):
     model: ModelInfo
     slicer_context: SlicerContext
     features: List[FeatureItem] = Field(default_factory=list)
+    layer_profile: List[LayerPoint] = Field(default_factory=list)
     missed_notes: List[MissedFeatureNote] = Field(default_factory=list)
 
 

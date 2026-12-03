@@ -133,13 +133,15 @@ def run_headless_slice(
     cmd.append(str(model_path.resolve()))
 
     try:
-        proc = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=timeout_s + 20,
-            cwd=str(work_dir),
-        )
+        run_kwargs: Dict[str, Any] = {
+            "capture_output": True,
+            "text": True,
+            "timeout": timeout_s + 20,
+            "cwd": str(work_dir),
+        }
+        if platform.system() == "Windows" and hasattr(subprocess, "CREATE_NO_WINDOW"):
+            run_kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+        proc = subprocess.run(cmd, **run_kwargs)
     except subprocess.TimeoutExpired:
         elapsed = int((time.perf_counter() - t0) * 1000)
         return SliceResult(
