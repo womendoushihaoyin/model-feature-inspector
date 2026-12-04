@@ -290,28 +290,37 @@
     </marker>
   </defs>
   <rect width="340" height="210" rx="10" fill="#0f172a"/>
-  <!-- Bed -->
+  <!-- Build Plate -->
   <line x1="20" y1="184" x2="320" y2="184" stroke="#334155" stroke-width="2"/>
-  <text x="26" y="198" fill="#64748b" font-size="10">Build Plate Z=0</text>
-  <!-- Left vertical wall & overhanging slope -->
-  <polygon points="55,184 55,48 165,48 275,112 275,126 155,126 155,184" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
-  <!-- Highlighted overhang face -->
-  <line x1="155" y1="126" x2="275" y2="126" stroke="#ef4444" stroke-width="4.5"/>
-  <!-- Angled overhang face 65 deg -->
-  <polygon points="55,48 155,126 155,142 55,64" fill="rgba(249,115,22,0.18)"/>
-  <line x1="155" y1="126" x2="262" y2="70" stroke="#f97316" stroke-width="4" stroke-dasharray="6,3"/>
-  <!-- Normal vector n -->
-  <line x1="205" y1="100" x2="225" y2="146" stroke="#fde047" stroke-width="2.2" marker-end="url(#aY)"/>
-  <!-- Downward -Z ref -->
-  <line x1="205" y1="100" x2="205" y2="152" stroke="#64748b" stroke-width="1.4" stroke-dasharray="3,3"/>
-  <!-- Angle arc -->
-  <path d="M205,128 A28,28 0 0,0 216,125" fill="none" stroke="#fde047" stroke-width="1.6"/>
-  <text x="232" y="148" fill="#fde047" font-size="11" font-weight="700">n (面片法向)</text>
-  <text x="148" y="88" fill="#fdba74" font-size="11.5" font-weight="700">悬垂角 θ = arcsin(-nz)</text>
-  <!-- Legend badges -->
-  <rect x="18" y="14" width="128" height="22" rx="5" fill="rgba(249,115,22,0.22)" stroke="#f97316"/>
-  <text x="82" y="29" text-anchor="middle" fill="#fed7aa" font-size="10.5" font-weight="700">θ ≥ 50° 告警 / ≥ 70° P0</text>
-  <text x="188" y="172" fill="#fca5a5" font-size="10.5">悬垂过大 → 翘边/卷边/撞喷嘴</text>
+  <text x="24" y="198" fill="#64748b" font-size="10">Build Plate Z=0</text>
+  <!-- Clean overhang block cross-section (vertical base + 65° overhang slope) -->
+  <polygon points="48,184 48,68 238,68 238,76 118,132 118,184" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
+  <!-- Highlighted true overhang slope (from (118,132) to (238,76), exact 65° from vertical) -->
+  <line x1="118" y1="132" x2="238" y2="76" stroke="#f97316" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Vertical upward reference line from corner (118,132) -->
+  <line x1="118" y1="132" x2="118" y2="52" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,3"/>
+  <text x="118" y="45" text-anchor="middle" fill="#cbd5e1" font-size="10">竖直 0°</text>
+  <!-- Exact overhang angle arc theta between vertical-up and orange slope -->
+  <path d="M118,96 A36,36 0 0,1 150.6,116.8" fill="none" stroke="#f97316" stroke-width="2.2"/>
+  <text x="148" y="88" fill="#fdba74" font-size="11.5" font-weight="700">θ = 65°</text>
+  <!-- Outward surface normal n strictly perpendicular to slope at midpoint (178, 104) -->
+  <line x1="178" y1="104" x2="226" y2="104" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3,3"/>
+  <line x1="178" y1="104" x2="198" y2="147" stroke="#fde047" stroke-width="2.3" marker-end="url(#aY)"/>
+  <!-- Right-angle tick showing n ⊥ slope -->
+  <polyline points="186,100.3 189.7,108.3 181.7,112" fill="none" stroke="#fde047" stroke-width="1.2"/>
+  <!-- Depression angle arc of n below horizontal (= theta) -->
+  <path d="M204,104 A26,26 0 0,1 189,127.5" fill="none" stroke="#fde047" stroke-width="1.5"/>
+  <text x="206" y="122" fill="#fef08a" font-size="10.5" font-weight="700">θ</text>
+  <text x="206" y="152" fill="#fde047" font-size="11" font-weight="700">外法向 n (nz &lt; 0)</text>
+  <text x="206" y="167" fill="#94a3b8" font-size="10">θ = arcsin(-nz)</text>
+  <!-- Top legend pill -->
+  <rect x="16" y="12" width="166" height="22" rx="5" fill="rgba(249,115,22,0.22)" stroke="#f97316"/>
+  <text x="99" y="27" text-anchor="middle" fill="#fed7aa" font-size="10.5" font-weight="700">θ ≥ 50° 告警 · ≥ 70° P0 高危</text>
+  <!-- Compact scale on right -->
+  <rect x="248" y="12" width="78" height="44" rx="5" fill="#162033" stroke="#334155"/>
+  <text x="256" y="27" fill="#94a3b8" font-size="9.5">0° 竖直安全</text>
+  <text x="256" y="39" fill="#fdba74" font-size="9.5">50°~65° 警戒</text>
+  <text x="256" y="51" fill="#fca5a5" font-size="9.5">70°~90° 极危</text>
 </svg>
             <div class="svg-cap">几何 / 切片判定原理示意图</div>
           </div>
