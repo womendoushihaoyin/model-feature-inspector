@@ -34,6 +34,7 @@ uv pip install -e ".[desktop]"
 ## 文档与教程
 
 - **图文使用教程（单文件离线 HTML，可直接发给工艺团队打开）**：[docs/user-guide.html](docs/user-guide.html)
+- **14 项原子特征几何定义白皮书（含几何原理图 + 工艺 20 维映射）**：[docs/feature-definitions.html](docs/feature-definitions.html)
 - **技术方案与交互设计 RFC**：[docs/tech-proposal.html](docs/tech-proposal.html)
 
 ### 界面预览
