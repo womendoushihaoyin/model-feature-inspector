@@ -31,6 +31,12 @@ uv pip install -e ".[desktop]"
 #   dist/Model-Feature-Inspector-macOS-arm64.dmg
 ```
 
-## 文档与规范
+## 文档与教程
 
-- 技术方案与交互设计 RFC：[docs/tech-proposal.html](docs/tech-proposal.html)
+- **图文使用教程（单文件离线 HTML，可直接发给工艺团队打开）**：[docs/user-guide.html](docs/user-guide.html)
+- **技术方案与交互设计 RFC**：[docs/tech-proposal.html](docs/tech-proposal.html)
+
+### 界面预览
+
+![主界面与悬垂孤岛 3D 标框](docs/assets/01-overview-island.png)
+![逐层层时间曲线联动 Z 剖面切层](docs/assets/03-zband-clipping.png)
